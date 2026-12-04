@@ -680,6 +680,12 @@
       .ts-title { font-size: 12pt; }
       .ts-period { font-size: 10.5pt; }
     }
+    @keyframes otRowFlash {
+      0% { background: rgba(16, 185, 129, 0.42); box-shadow: inset 4px 0 0 #10b981; }
+      100% { background: transparent; box-shadow: none; }
+    }
+    .ot-row-flash td { animation: otRowFlash 2.6s ease-out; }
+    .btn-live-sync { border-color: #34d399 !important; background: rgba(209, 250, 229, 0.94) !important; color: #065f46 !important; font-weight: 800 !important; }
   </style>
 </head>
 <body>
@@ -733,7 +739,7 @@
         <button id="btnOpenPerm" class="btn btn-purple hidden" onclick="openPermissionPanel()">🛡 Phân quyền</button>
         <button id="btnChangeMyPwd" class="btn btn-light hidden" onclick="openMyPasswordModal()">🔒 Đổi MK</button>
         <button id="btnLogout" class="btn btn-light hidden" onclick="logoutAuth()">🚪 Đăng xuất</button>
-        <button class="btn btn-light" onclick="openSyncModal()">☁ Dữ liệu / JSON</button>
+        <button id="btnOpenSync" class="btn btn-light" onclick="openSyncModal()">☁ Đồng bộ / JSON</button>
         <button class="btn btn-light" onclick="openTimesheetModal()">🗓 Mẫu In / Xuất</button>
         <button class="btn btn-success" onclick="exportTimesheetXlsx()">📥 Xuất Excel (.xlsx)</button>
         <button class="btn btn-light" onclick="printTimesheetPDF()">🖨 In PDF</button>
@@ -1043,7 +1049,10 @@
     const USERS_KEY = "CHAM_TANG_CA_OL_USERS_V4";
     const SESSION_KEY = "CHAM_TANG_CA_OL_SESSION_V4";
     const WEBHOOK_KEY = "CHAM_TANG_CA_OL_WEBHOOK_V4";
+    const PENDING_SYNC_KEY = "CHAM_TANG_CA_OL_PENDING_V4";
     const PRINT_CFG_KEY = "CHAM_TANG_CA_OL_PRINTCFG_V4";
+    // Dán URL Google Apps Script Web App (/exec) vào đây nếu muốn ai mở file/link cũng tự động đồng bộ luôn:
+    const DEFAULT_CLOUD_URL = "";
     const WEEKDAYS_VI = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
     const WD_SHORT_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -1063,6 +1072,18 @@
     let sortState = { field: "date", asc: false };
     let personChartPeriod = "week";
     let webhookUrl = "";
+    const __flashedIds = new Set();
+    const __recentLocalIds = new Set();
+    const __tabId = "TAB_" + Math.random().toString(36).slice(2, 8);
+    const __bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("CHAM_TANG_CA_RT_V4") : null;
+    let __fbSource = null, __fbTargetUrl = "", __hasInitialCloudPull = false, __lastSheetVersion = "", __lastRtToastAt = 0;
+
+    function isFirebaseUrl(u) { return /^https:\/\/[a-z0-9.-]+\.(?:firebaseio\.com|firebasedatabase\.app)(?:\/|$)/i.test(String(u || "").trim()); }
+    function isAppsScriptUrl(u) { return /^https:\/\/script\.google\.com\//i.test(String(u || "").trim()); }
+    function isValidCloudUrl(u) { return isFirebaseUrl(u) || isAppsScriptUrl(u); }
+    function getCloudMode(u = webhookUrl) { const s = String(u || "").trim(); if (isFirebaseUrl(s)) return "firebase"; if (isAppsScriptUrl(s)) return "gas"; return "local"; }
+    function normalizeFirebaseRoot(u) { return String(u || "").trim().replace(/\.json(?:\?.*)?$/i, "").replace(/\/+$/, "").replace(/\/cham_tang_ca$/i, "") + "/cham_tang_ca"; }
+    function safeFbKey(id) { return String(id || "").replace(/[.#$\[\]\/]/g, "_"); }
 
     function hashSecret(str) {
       let h1 = 0x811c9dc5, h2 = 0x12345678, s = "CTK_OT_SALT_" + String(str || "");
@@ -1094,7 +1115,13 @@
     function restoreSession() {
       currentUser = null;
       try { const uid = sessionStorage.getItem(SESSION_KEY); if (uid) { const f = authUsers.find((u) => u.id === uid && u.active && (u.permRole === "admin" || u.permRole === "approver")); if (f) currentUser = f; } } catch (e) {}
-      webhookUrl = localStorage.getItem(WEBHOOK_KEY) || "";
+      try {
+        const sp = new URLSearchParams(window.location.search).get("sync");
+        if (sp && isValidCloudUrl(sp.trim())) {
+          localStorage.setItem(WEBHOOK_KEY, sp.trim());
+        }
+      } catch (e) {}
+      webhookUrl = localStorage.getItem(WEBHOOK_KEY) || DEFAULT_CLOUD_URL || "";
     }
 
     function openLoginModal() {
@@ -1206,20 +1233,20 @@
             permRole = document.getElementById("newURole").value, username = document.getElementById("newUUsername").value.trim(), pwd = document.getElementById("newUPassword").value;
       if (permRole !== "staff" && authUsers.some((u) => u.username && u.username.toLowerCase() === username.toLowerCase())) { showToast("Tên đăng nhập đã tồn tại!", "error"); return; }
       authUsers.push({ id: "USR_" + Date.now().toString(36), username: permRole === "staff" ? "" : username, passHash: permRole === "staff" ? "" : hashSecret(pwd), fullName, position, permRole, active: true });
-      saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); showToast(`Đã thêm ${fullName}.`, "success");
+      saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); showToast(`Đã thêm ${fullName}.`, "success");
     }
-    function editUserPosition(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Chức vụ mới cho ${u.fullName}:`, u.position); if (p && p.trim()) { u.position = p.trim(); saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
-    function changeUserRole(uid, nr) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; if (nr !== "staff" && !u.username) { const un = prompt(`Tên đăng nhập cho ${u.fullName}:`); if (!un || !un.trim()) { renderPermissionPanel(); return; } u.username = un.trim(); u.passHash = hashSecret(prompt("Mật khẩu (mặc định 123456):", "123456") || "123456"); } u.permRole = nr; saveUsers(); renderPermissionPanel(); updatePrintSubtitle(); }
-    function toggleUserActive(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; u.active = !u.active; saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); }
-    function resetUserPassword(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Mật khẩu mới cho ${u.fullName}:`); if (p && p.length >= 4) { u.passHash = hashSecret(p); saveUsers(); showToast("Đã đặt lại mật khẩu.", "success"); } }
-    function deleteAuthUser(uid) { if (!isAdmin() || uid === currentUser.id) return; if (confirm("Xoá nhân sự khỏi danh sách?")) { authUsers = authUsers.filter((x) => x.id !== uid); saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
+    function editUserPosition(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Chức vụ mới cho ${u.fullName}:`, u.position); if (p && p.trim()) { u.position = p.trim(); saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
+    function changeUserRole(uid, nr) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; if (nr !== "staff" && !u.username) { const un = prompt(`Tên đăng nhập cho ${u.fullName}:`); if (!un || !un.trim()) { renderPermissionPanel(); return; } u.username = un.trim(); u.passHash = hashSecret(prompt("Mật khẩu (mặc định 123456):", "123456") || "123456"); } u.permRole = nr; saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); renderPermissionPanel(); updatePrintSubtitle(); }
+    function toggleUserActive(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; u.active = !u.active; saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); }
+    function resetUserPassword(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Mật khẩu mới cho ${u.fullName}:`); if (p && p.length >= 4) { u.passHash = hashSecret(p); saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); showToast("Đã đặt lại mật khẩu.", "success"); } }
+    function deleteAuthUser(uid) { if (!isAdmin() || uid === currentUser.id) return; if (confirm("Xoá nhân sự khỏi danh sách?")) { authUsers = authUsers.filter((x) => x.id !== uid); saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
     function openMyPasswordModal() { if (canApprove()) openModal("myPwdModal"); }
-    function handleChangeMyPwd(e) { e.preventDefault(); if (!canApprove()) return; const o = document.getElementById("oldPwdInput").value, n = document.getElementById("newPwdInput").value, c = document.getElementById("confirmPwdInput").value; if (hashSecret(o) !== currentUser.passHash || n !== c) { showToast("Mật khẩu không khớp!", "error"); return; } currentUser.passHash = hashSecret(n); const i = authUsers.findIndex((u) => u.id === currentUser.id); if (i >= 0) authUsers[i].passHash = currentUser.passHash; saveUsers(); closeModal("myPwdModal"); showToast("Đã đổi mật khẩu.", "success"); }
+    function handleChangeMyPwd(e) { e.preventDefault(); if (!canApprove()) return; const o = document.getElementById("oldPwdInput").value, n = document.getElementById("newPwdInput").value, c = document.getElementById("confirmPwdInput").value; if (hashSecret(o) !== currentUser.passHash || n !== c) { showToast("Mật khẩu không khớp!", "error"); return; } currentUser.passHash = hashSecret(n); const i = authUsers.findIndex((u) => u.id === currentUser.id); if (i >= 0) authUsers[i].passHash = currentUser.passHash; saveUsers(); enqueueSync({ action: "saveUsers", authUsers }); closeModal("myPwdModal"); showToast("Đã đổi mật khẩu.", "success"); }
 
     // =========================================================================
     // DATA, DATES & FORM
     // =========================================================================
-    document.addEventListener("DOMContentLoaded", () => { initThemeEngine(); loadUsers(); restoreSession(); loadRecords(); initFormDefaults(); syncAuthUI(); renderAll(); });
+    document.addEventListener("DOMContentLoaded", () => { initThemeEngine(); loadUsers(); restoreSession(); loadRecords(); initFormDefaults(); syncAuthUI(); renderAll(); initCloudSync(); });
     function getTodayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
     function initFormDefaults() {
       const f = document.getElementById("fDate"); if (!f.value) f.value = getTodayISO();
@@ -1250,21 +1277,21 @@
       const d0 = off(0), d1 = off(-1), d4 = off(-4), d7 = off(-7), d14 = off(-14), d40 = off(-40), d365 = off(-365);
 
       records = [
-        { id: genId(), date: d0, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Hoàn thiện bản vẽ bố trí thép tường cánh cống.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "Đạt yêu cầu.", approvedAt: getWeekdayInfo(d0).formattedDate + " 21:00" },
-        { id: genId(), date: d0, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cống hộp qua đường QL1A", taskContent: "Bóc tách khối lượng bê tông thân cống.", hours: 2.5, status: "pending", approver: "", approvalNote: "", approvedAt: "" },
-        { id: genId(), date: d1, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Trụ cầu T1-T4", taskContent: "Chạy mô hình nội lực mố trụ cầu.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d1).formattedDate + " 22:00" },
-        { id: genId(), date: d4, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Trụ cầu T1-T4", taskContent: "Cập nhật mặt cắt ngang trụ cầu.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 21:30" },
-        { id: genId(), date: d4, fullName: "Đỗ Quốc Bảo", position: "Kỹ sư hiện trường", projectName: "Hạ tầng KCN", taskContent: "Kiểm tra nghiệm thu hố ga đoạn 1.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 20:45" },
-        { id: genId(), date: d7, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Hạ tầng KCN", taskContent: "Đối chiếu định mức dự toán tuyến nhánh.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:15" },
-        { id: genId(), date: d7, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Cống hộp qua đường QL1A", taskContent: "Kiểm toán ổn định lật tường cánh.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:00" },
-        { id: genId(), date: d14, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Triển khai bản vẽ chi tiết bản đáy.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d14).formattedDate + " 21:00" },
-        { id: genId(), date: d40, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cầu Vượt Nút Giao A", taskContent: "Vẽ phối cảnh nút giao & mặt bằng.", hours: 5.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
-        { id: genId(), date: d40, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cầu Vượt Nút Giao A", taskContent: "Lập tổng dự toán giai đoạn TKKT.", hours: 4.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
-        { id: genId(), date: d365, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Quy hoạch tuyến QL1", taskContent: "Tổng hợp hồ sơ hoàn công năm trước.", hours: 6.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" },
-        { id: genId(), date: d365, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Quy hoạch tuyến QL1", taskContent: "Thẩm tra kết cấu cống thoát nước.", hours: 5.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" }
+        { id: "SAMPLE_01", date: d0, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Hoàn thiện bản vẽ bố trí thép tường cánh cống.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "Đạt yêu cầu.", approvedAt: getWeekdayInfo(d0).formattedDate + " 21:00" },
+        { id: "SAMPLE_02", date: d0, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cống hộp qua đường QL1A", taskContent: "Bóc tách khối lượng bê tông thân cống.", hours: 2.5, status: "pending", approver: "", approvalNote: "", approvedAt: "" },
+        { id: "SAMPLE_03", date: d1, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Trụ cầu T1-T4", taskContent: "Chạy mô hình nội lực mố trụ cầu.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d1).formattedDate + " 22:00" },
+        { id: "SAMPLE_04", date: d4, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Trụ cầu T1-T4", taskContent: "Cập nhật mặt cắt ngang trụ cầu.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 21:30" },
+        { id: "SAMPLE_05", date: d4, fullName: "Đỗ Quốc Bảo", position: "Kỹ sư hiện trường", projectName: "Hạ tầng KCN", taskContent: "Kiểm tra nghiệm thu hố ga đoạn 1.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 20:45" },
+        { id: "SAMPLE_06", date: d7, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Hạ tầng KCN", taskContent: "Đối chiếu định mức dự toán tuyến nhánh.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:15" },
+        { id: "SAMPLE_07", date: d7, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Cống hộp qua đường QL1A", taskContent: "Kiểm toán ổn định lật tường cánh.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:00" },
+        { id: "SAMPLE_08", date: d14, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Triển khai bản vẽ chi tiết bản đáy.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d14).formattedDate + " 21:00" },
+        { id: "SAMPLE_09", date: d40, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cầu Vượt Nút Giao A", taskContent: "Vẽ phối cảnh nút giao & mặt bằng.", hours: 5.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
+        { id: "SAMPLE_10", date: d40, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cầu Vượt Nút Giao A", taskContent: "Lập tổng dự toán giai đoạn TKKT.", hours: 4.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
+        { id: "SAMPLE_11", date: d365, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Quy hoạch tuyến QL1", taskContent: "Tổng hợp hồ sơ hoàn công năm trước.", hours: 6.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" },
+        { id: "SAMPLE_12", date: d365, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Quy hoạch tuyến QL1", taskContent: "Thẩm tra kết cấu cống thoát nước.", hours: 5.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" }
       ];
       saveRecords();
-      if (!silent) { renderAll(); showToast("Đã nạp dữ liệu mẫu.", "success"); }
+      if (!silent) { enqueueSync({ action: "replaceAll", records }); renderAll(); showToast("Đã nạp dữ liệu mẫu.", "success"); }
     }
 
     function genId() { return "OT_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
@@ -1293,8 +1320,9 @@
       const date = document.getElementById("fDate").value, fullName = document.getElementById("fName").value.trim(), position = document.getElementById("fPosition").value.trim(),
             projectName = document.getElementById("fProject").value.trim(), hours = Number(document.getElementById("fHours").value) || 0, taskContent = document.getElementById("fTask").value.trim();
       if (!date || !fullName || !position || !projectName || !taskContent || hours <= 0) { showToast("Chọn Họ tên và nhập đủ thông tin!", "error"); return; }
-      records.unshift({ id: genId(), date, fullName, position, projectName, taskContent, hours: Math.round(hours * 100) / 100, status: "pending", approver: "", approvalNote: "", approvedAt: "" });
-      saveRecords(); renderAll(); document.getElementById("fTask").value = ""; showToast(`Đã gửi chấm tăng ca cho ${fullName} (${formatHours(hours)} giờ).`, "success");
+      const newRec = { id: genId(), date, fullName, position, projectName, taskContent, hours: Math.round(hours * 100) / 100, status: "pending", approver: "", approvalNote: "", approvedAt: "" };
+      records.unshift(newRec);
+      saveRecords(); enqueueSync({ action: "upsertRecord", record: newRec }); renderAll(); document.getElementById("fTask").value = ""; showToast(`Đã gửi chấm tăng ca cho ${fullName} (${formatHours(hours)} giờ).`, "success");
     }
 
     function onRowApprovalSelectChange(id, newStatus) {
@@ -1304,7 +1332,7 @@
       rec.status = newStatus;
       if (newStatus === "pending") { rec.approver = ""; rec.approvalNote = ""; rec.approvedAt = ""; }
       else { rec.approver = currentUser.fullName; rec.approvedAt = getNowTimeStamp(); }
-      saveRecords(); renderAll(); showToast(newStatus === "approved" ? `Đã PHÊ DUYỆT cho ${rec.fullName}.` : `Đã đưa về Đang chờ.`, "success");
+      saveRecords(); enqueueSync({ action: "upsertRecord", record: rec }); renderAll(); showToast(newStatus === "approved" ? `Đã PHÊ DUYỆT cho ${rec.fullName}.` : `Đã đưa về Đang chờ.`, "success");
     }
 
     function openRejectModal(id, st = "rejected") {
@@ -1328,23 +1356,30 @@
     function confirmApprovalAction() {
       if (!canApprove()) return;
       const bulk = document.getElementById("apprIsBulk").value === "1", st = document.getElementById("apprTargetStatus").value, app = currentUser.fullName, note = document.getElementById("apprModalNote").value.trim(), ts = getNowTimeStamp();
-      if (bulk) { const t = getVisibleSelectedIds(); records.forEach((r) => { if (t.has(r.id)) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; } }); t.forEach((id) => selectedIds.delete(id)); }
-      else { const r = records.find((x) => x.id === document.getElementById("apprTargetId").value); if (r) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; } }
+      if (bulk) {
+        const t = getVisibleSelectedIds(), changed = [];
+        records.forEach((r) => { if (t.has(r.id)) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; changed.push(r); } });
+        t.forEach((id) => selectedIds.delete(id));
+        if (changed.length) enqueueSync({ action: "upsertMany", records: changed });
+      } else {
+        const r = records.find((x) => x.id === document.getElementById("apprTargetId").value);
+        if (r) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; enqueueSync({ action: "upsertRecord", record: r }); }
+      }
       closeModal("approvalModal"); saveRecords(); renderAll();
     }
     function bulkSetStatus(st) {
-      if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size) return; const ts = getNowTimeStamp();
-      records.forEach((r) => { if (t.has(r.id)) { r.status = st; if (st === "pending") { r.approver = ""; r.approvalNote = ""; r.approvedAt = ""; } else { r.approver = currentUser.fullName; r.approvedAt = ts; } } });
-      t.forEach((id) => selectedIds.delete(id)); saveRecords(); renderAll();
+      if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size) return; const ts = getNowTimeStamp(), changed = [];
+      records.forEach((r) => { if (t.has(r.id)) { r.status = st; if (st === "pending") { r.approver = ""; r.approvalNote = ""; r.approvedAt = ""; } else { r.approver = currentUser.fullName; r.approvedAt = ts; } changed.push(r); } });
+      t.forEach((id) => selectedIds.delete(id)); saveRecords(); if (changed.length) enqueueSync({ action: "upsertMany", records: changed }); renderAll();
     }
     function deleteRecord(id) {
       const r = records.find((x) => x.id === id); if (!r) return;
       if (!canApprove() && r.status !== "pending") { showToast("Phiếu đã duyệt, nhân viên không thể xoá!", "error"); return; }
       if (!confirm(`Xoá phiếu của ${r.fullName}?`)) return;
-      records = records.filter((x) => x.id !== id); selectedIds.delete(id); saveRecords(); renderAll();
+      records = records.filter((x) => x.id !== id); selectedIds.delete(id); saveRecords(); enqueueSync({ action: "deleteRecords", ids: [id] }); renderAll();
     }
-    function bulkDelete() { if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size || !confirm(`Xoá ${t.size} phiếu?`)) return; records = records.filter((r) => !t.has(r.id)); t.forEach((id) => selectedIds.delete(id)); saveRecords(); renderAll(); }
-    function clearAllData() { if (!isAdmin() || !records.length || !confirm("Xoá toàn bộ dữ liệu?")) return; records = []; selectedIds.clear(); saveRecords(); renderAll(); }
+    function bulkDelete() { if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size || !confirm(`Xoá ${t.size} phiếu?`)) return; const ids = Array.from(t); records = records.filter((r) => !t.has(r.id)); t.forEach((id) => selectedIds.delete(id)); saveRecords(); enqueueSync({ action: "deleteRecords", ids }); renderAll(); }
+    function clearAllData() { if (!isAdmin() || !records.length || !confirm("Xoá toàn bộ dữ liệu?")) return; records = []; selectedIds.clear(); saveRecords(); enqueueSync({ action: "replaceAll", records: [] }); renderAll(); }
 
     function openEditModal(id) {
       const rec = records.find((r) => r.id === id); if (!rec) return;
@@ -1369,7 +1404,7 @@
         if (ns !== rec.status) { rec.status = ns; if (ns === "pending") { rec.approver = ""; rec.approvedAt = ""; } else { rec.approver = currentUser.fullName; rec.approvedAt = getNowTimeStamp(); } }
         rec.approvalNote = document.getElementById("eNote").value.trim();
       }
-      saveRecords(); closeModal("editModal"); renderAll(); showToast("Đã lưu thay đổi.", "success");
+      saveRecords(); enqueueSync({ action: "upsertRecord", record: rec }); closeModal("editModal"); renderAll(); showToast("Đã lưu thay đổi.", "success");
     }
 
     function getFilteredRecords() {
@@ -1432,7 +1467,7 @@
         const meta = (r.approver ? `<span class="meta-sub">${escapeHtml(r.approver)}</span>` : "") + (r.approvalNote ? `<span class="meta-sub" style="color:${r.status === "rejected" ? "var(--rejected)" : "var(--text-secondary)"};"><em>"${escapeHtml(r.approvalNote)}"</em></span>` : "");
         const actHtml = (auth || r.status === "pending") ? `<button class="btn btn-outline btn-xs" onclick="openEditModal('${r.id}')">✏</button><button class="btn btn-outline btn-xs" onclick="deleteRecord('${r.id}')">🗑</button>` : `<span class="meta-sub">🔒 Khoá</span>`;
         const chkTd = auth ? `<td class="col-check text-center"><input type="checkbox" ${selectedIds.has(r.id) ? "checked" : ""} onchange="toggleRowSelect('${r.id}', this.checked)" /></td>` : "";
-        return `<tr>${chkTd}<td class="text-center">${i + 1}</td><td><strong style="color:${d.isWeekend ? "#b45309" : "var(--text-main)"};">${d.name}</strong><span class="meta-sub">${d.formattedDate}</span></td><td><strong>${escapeHtml(r.fullName)}</strong></td><td>${escapeHtml(r.position)}</td><td><strong>${escapeHtml(r.projectName)}</strong></td><td class="task-cell">${escapeHtml(r.taskContent)}</td><td class="text-right"><strong>${formatHours(h)} giờ</strong></td><td class="text-center">${appHtml}${meta}</td><td class="actions-cell"><div class="actions-wrap">${actHtml}</div></td></tr>`;
+        return `<tr class="${__flashedIds.has(r.id) ? "ot-row-flash" : ""}">${chkTd}<td class="text-center">${i + 1}</td><td><strong style="color:${d.isWeekend ? "#b45309" : "var(--text-main)"};">${d.name}</strong><span class="meta-sub">${d.formattedDate}</span></td><td><strong>${escapeHtml(r.fullName)}</strong></td><td>${escapeHtml(r.position)}</td><td><strong>${escapeHtml(r.projectName)}</strong></td><td class="task-cell">${escapeHtml(r.taskContent)}</td><td class="text-right"><strong>${formatHours(h)} giờ</strong></td><td class="text-center">${appHtml}${meta}</td><td class="actions-cell"><div class="actions-wrap">${actHtml}</div></td></tr>`;
       }).join("");
       tfoot.innerHTML = `<tr>${auth ? '<td class="col-check"></td>' : ''}<td colspan="6" class="text-right">TỔNG CỘNG (${list.length} phiếu):</td><td class="text-right">${formatHours(sumH)} giờ</td><td colspan="2"></td></tr>`;
       const wrap = document.getElementById("recordsTableWrap"), tbl = document.getElementById("recordsTable");
@@ -2093,18 +2128,560 @@
     // =========================================================================
     // EXPORT, SYNC & MODALS
     // =========================================================================
+    const APPS_SCRIPT_CODE = `// Google Apps Script - Đồng bộ Bảng Chấm Tăng Ca (Nhiều người dùng & kiểm tra phiên bản nhanh)
+const SHEET_RECORDS = "PhieuTangCa";
+const SHEET_USERS = "NhanSu";
+const SHEET_META = "Meta";
+const REC_HEADERS = ["id", "date", "fullName", "position", "projectName", "taskContent", "hours", "status", "approver", "approvalNote", "approvedAt"];
+const USR_HEADERS = ["id", "username", "passHash", "fullName", "position", "permRole", "active"];
+
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shMeta = ensureSheet_(ss, SHEET_META, ["key", "value"]);
+  const v = String(shMeta.getRange("C1").getValue() || "0");
+  if (e && e.parameter && String(e.parameter.vonly || "") === "1") {
+    return jsonOut_({ ok: true, v: v });
+  }
+  const shRec = ensureSheet_(ss, SHEET_RECORDS, REC_HEADERS);
+  const shUsr = ensureSheet_(ss, SHEET_USERS, USR_HEADERS);
+  const initialized = String(shMeta.getRange("A1").getValue() || "") === "initialized";
+  const records = readObjects_(shRec, REC_HEADERS, true);
+  const authUsers = readObjects_(shUsr, USR_HEADERS, false);
+  return jsonOut_({ ok: true, v: v, initialized: initialized || records.length > 0, records: records, authUsers: authUsers });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    const body = JSON.parse(raw);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const shRec = ensureSheet_(ss, SHEET_RECORDS, REC_HEADERS);
+    const shUsr = ensureSheet_(ss, SHEET_USERS, USR_HEADERS);
+    const shMeta = ensureSheet_(ss, SHEET_META, ["key", "value"]);
+    const action = body.action || "";
+
+    if (action === "saveUsers") {
+      if (Array.isArray(body.authUsers)) writeObjects_(shUsr, USR_HEADERS, body.authUsers, false);
+      markInit_(shMeta);
+      return jsonOut_({ ok: true, action: action });
+    }
+
+    let current = readObjects_(shRec, REC_HEADERS, true);
+    if (action === "upsertRecord" && body.record && body.record.id) {
+      const idx = current.findIndex(function(r) { return String(r.id) === String(body.record.id); });
+      if (idx >= 0) current[idx] = normalizeRec_(body.record);
+      else current.unshift(normalizeRec_(body.record));
+      writeObjects_(shRec, REC_HEADERS, current, true);
+      markInit_(shMeta);
+    } else if (action === "upsertMany" && Array.isArray(body.records)) {
+      const byId = {};
+      current.forEach(function(r) { byId[String(r.id)] = r; });
+      body.records.forEach(function(r) {
+        if (!r || !r.id) return;
+        const k = String(r.id);
+        if (byId[k]) Object.assign(byId[k], normalizeRec_(r));
+        else current.unshift(normalizeRec_(r));
+      });
+      writeObjects_(shRec, REC_HEADERS, current, true);
+      markInit_(shMeta);
+    } else if (action === "deleteRecords" && Array.isArray(body.ids)) {
+      const drop = {};
+      body.ids.forEach(function(id) { drop[String(id)] = true; });
+      current = current.filter(function(r) { return !drop[String(r.id)]; });
+      writeObjects_(shRec, REC_HEADERS, current, true);
+      markInit_(shMeta);
+    } else if (action === "replaceAll" || (!action && Array.isArray(body.records))) {
+      const next = Array.isArray(body.records) ? body.records.map(normalizeRec_) : [];
+      writeObjects_(shRec, REC_HEADERS, next, true);
+      if (Array.isArray(body.authUsers)) writeObjects_(shUsr, USR_HEADERS, body.authUsers, false);
+      markInit_(shMeta);
+    }
+    return jsonOut_({ ok: true, count: current.length });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function ensureSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    if (name !== SHEET_META) {
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+      sh.setFrozenRows(1);
+    }
+  } else if (name !== SHEET_META && sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function markInit_(shMeta) {
+  shMeta.getRange("A1:C1").setValues([["initialized", new Date().toISOString(), String(Date.now())]]);
+}
+
+function normalizeRec_(r) {
+  return {
+    id: String(r.id || ""),
+    date: String(r.date || "").slice(0, 10),
+    fullName: String(r.fullName || ""),
+    position: String(r.position || ""),
+    projectName: String(r.projectName || ""),
+    taskContent: String(r.taskContent || ""),
+    hours: Number(r.hours) || 0,
+    status: String(r.status || "pending"),
+    approver: String(r.approver || ""),
+    approvalNote: String(r.approvalNote || ""),
+    approvedAt: String(r.approvedAt || "")
+  };
+}
+
+function readObjects_(sh, headers, isRec) {
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const tz = Session.getScriptTimeZone() || "Asia/Ho_Chi_Minh";
+  const vals = sh.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  return vals.filter(function(row) { return row[0] !== "" && row[0] != null; }).map(function(row) {
+    const obj = {};
+    headers.forEach(function(h, i) {
+      let v = row[i];
+      if (v instanceof Date) v = Utilities.formatDate(v, tz, h === "date" ? "yyyy-MM-dd" : "dd/MM/yyyy HH:mm");
+      if (isRec && h === "hours") v = Number(v) || 0;
+      else if (!isRec && h === "active") v = (v === true || String(v).toLowerCase() === "true");
+      else v = v == null ? "" : String(v);
+      obj[h] = v;
+    });
+    return obj;
+  });
+}
+
+function writeObjects_(sh, headers, list, isRec) {
+  const lastRow = sh.getLastRow();
+  if (lastRow > 1) sh.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+  if (!list || !list.length) return;
+  const rows = list.map(function(item) {
+    return headers.map(function(h) {
+      if (isRec && h === "hours") return Number(item[h]) || 0;
+      if (!isRec && h === "active") return item[h] !== false;
+      return item[h] == null ? "" : String(item[h]);
+    });
+  });
+  if (isRec) {
+    sh.getRange(2, 2, rows.length, 1).setNumberFormat("@");
+    sh.getRange(2, 11, rows.length, 1).setNumberFormat("@");
+  } else {
+    sh.getRange(2, 1, rows.length, 6).setNumberFormat("@");
+  }
+  sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    let __syncBusy = false, __syncTimer = null, __syncListenersBound = false, __syncState = "local", __lastSyncAt = "";
+    function getSyncQueue() { try { const q = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "[]"); return Array.isArray(q) ? q : []; } catch (e) { return []; } }
+    function saveSyncQueue(q) { try { localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(q)); } catch (e) {} updateSyncBadge(); }
+    function updateSyncBadge() {
+      const btn = document.getElementById("btnOpenSync");
+      const mode = getCloudMode(), qLen = getSyncQueue().length;
+      if (btn) {
+        btn.classList.toggle("btn-live-sync", mode === "firebase" && (__syncState === "ok" || __syncState === "live"));
+        if (!webhookUrl) { btn.textContent = "☁ Đồng bộ / Live"; btn.title = "Cấu hình đồng bộ thời gian thực (Firebase hoặc Google Sheets)"; }
+        else if (__syncState === "syncing") { btn.textContent = "🔄 Đang đồng bộ..."; btn.title = "Đang đồng bộ dữ liệu"; }
+        else if (qLen > 0) { btn.textContent = `☁ Chờ gửi (${qLen})`; btn.title = "Có thay đổi offline đang chờ gửi"; }
+        else if (__syncState === "error") { btn.textContent = "⚠ Mất kết nối"; btn.title = "Kiểm tra lại URL hoặc kết nối mạng — bấm để thử lại"; }
+        else if (mode === "firebase") { btn.textContent = "🟢 Live · Thời gian thực"; btn.title = `Đang đẩy trực tiếp < 0.5 giây${__lastSyncAt ? " · " + __lastSyncAt : ""}`; }
+        else { btn.textContent = __lastSyncAt ? `🟢 Sheet 3s (${__lastSyncAt})` : "🟢 Kết nối Sheet (3s)"; btn.title = "Tự động kiểm tra cập nhật mới từ Google Sheets mỗi 3.5 giây"; }
+      }
+      const badge = document.getElementById("syncLiveBadge");
+      if (badge) {
+        if (!webhookUrl) badge.innerHTML = `<span style="color:#64748b;">⚪ Chưa bật đồng bộ mạng (hiện chỉ tự đồng bộ giữa các tab trên máy này)</span>`;
+        else if (qLen > 0) badge.innerHTML = `<span style="color:#b45309;">🟠 Đang gửi ${qLen} thao tác (${__syncState === "error" ? "kiểm tra mạng/quyền ghi" : "đang đẩy..."})</span>`;
+        else if (__syncState === "error") badge.innerHTML = `<span style="color:#dc2626;">🔴 Mất kết nối máy chủ — thay đổi mới đã được giữ trong hàng chờ an toàn</span>`;
+        else if (mode === "firebase") badge.innerHTML = `<span style="color:#15803d;">🟢 Đang bật LIVE Thời gian thực (Firebase SSE &lt; 0.5 giây)${__lastSyncAt ? ` · ${__lastSyncAt}` : ""}</span>`;
+        else badge.innerHTML = `<span style="color:#15803d;">🟢 Đã kết nối Google Sheets (Tự kiểm tra thay đổi mỗi 3.5 giây)${__lastSyncAt ? ` · ${__lastSyncAt}` : ""}</span>`;
+      }
+    }
+    function markRecentLocalIds(op) {
+      const ids = [];
+      if (op && op.record && op.record.id) ids.push(op.record.id);
+      if (op && Array.isArray(op.records)) op.records.forEach((r) => { if (r && r.id) ids.push(r.id); });
+      if (op && Array.isArray(op.ids)) op.ids.forEach((id) => ids.push(id));
+      ids.forEach((id) => {
+        __recentLocalIds.add(id);
+        setTimeout(() => __recentLocalIds.delete(id), 4500);
+      });
+    }
+    function applyOpToRecordList(list, op) {
+      let out = Array.isArray(list) ? list.map((r) => ({ ...r })) : [];
+      if (!op || !op.action) return out;
+      if (op.action === "upsertRecord" && op.record && op.record.id) {
+        const idx = out.findIndex((r) => r.id === op.record.id);
+        if (idx >= 0) out[idx] = { ...op.record }; else out.unshift({ ...op.record });
+      } else if (op.action === "upsertMany" && Array.isArray(op.records)) {
+        op.records.forEach((rec) => {
+          if (!rec || !rec.id) return;
+          const idx = out.findIndex((r) => r.id === rec.id);
+          if (idx >= 0) out[idx] = { ...rec }; else out.unshift({ ...rec });
+        });
+      } else if (op.action === "deleteRecords" && Array.isArray(op.ids)) {
+        const drop = new Set(op.ids);
+        out = out.filter((r) => !drop.has(r.id));
+      } else if (op.action === "replaceAll" && Array.isArray(op.records)) {
+        out = op.records.map((r) => ({ ...r }));
+      }
+      return out;
+    }
+    function applyLocalQueueToRecords(baseRecords) {
+      let out = Array.isArray(baseRecords) ? baseRecords.map((r) => ({ ...r })) : [];
+      getSyncQueue().forEach((op) => { out = applyOpToRecordList(out, op); });
+      return out;
+    }
+    function recordKeyStr(r) {
+      return JSON.stringify([r.date, r.fullName, r.position, r.projectName, r.taskContent, Number(r.hours) || 0, r.status, r.approver || "", r.approvalNote || "", r.approvedAt || ""]);
+    }
+    function sortCloudRecords(arr) {
+      return [...arr].sort((a, b) => {
+        const da = String(a.date || ""), db = String(b.date || "");
+        if (db !== da) return db > da ? 1 : -1;
+        const ia = String(a.id || ""), ib = String(b.id || "");
+        return ib > ia ? 1 : ib < ia ? -1 : 0;
+      });
+    }
+    function applyIncomingRecordsDiff(rawList, opts = {}) {
+      const oldMap = new Map(records.map((r) => [r.id, recordKeyStr(r)]));
+      const nextBase = opts.sort ? sortCloudRecords(rawList) : rawList;
+      const merged = applyLocalQueueToRecords(nextBase);
+      const nextIds = new Set(merged.map((r) => r.id));
+      const changedIds = [];
+      merged.forEach((r) => {
+        const prev = oldMap.get(r.id);
+        if (prev !== recordKeyStr(r) && !__recentLocalIds.has(r.id)) changedIds.push(r.id);
+      });
+      let removedCount = 0;
+      oldMap.forEach((_, id) => { if (!nextIds.has(id) && !__recentLocalIds.has(id)) removedCount++; });
+      records = merged;
+      saveRecords();
+      if (changedIds.length) {
+        changedIds.forEach((id) => __flashedIds.add(id));
+        setTimeout(() => { changedIds.forEach((id) => __flashedIds.delete(id)); }, 2800);
+      }
+      renderAll();
+      if (opts.allowToast && (changedIds.length || removedCount)) {
+        const now = Date.now();
+        if (now - __lastRtToastAt > 1800) {
+          __lastRtToastAt = now;
+          const msg = changedIds.length ? `⚡ Đồng nghiệp vừa cập nhật ${changedIds.length} phiếu tăng ca!` : `⚡ Đồng nghiệp vừa xoá ${removedCount} phiếu tăng ca!`;
+          showToast(msg, "info");
+        }
+      }
+    }
+    function enqueueSync(op) {
+      if (!op || !op.action) return;
+      markRecentLocalIds(op);
+      if (__bc) {
+        try { __bc.postMessage({ sender: __tabId, op }); } catch (e) {}
+      }
+      if (!webhookUrl) return;
+      const q = getSyncQueue();
+      if (op.action === "saveUsers") {
+        const filtered = q.filter((x) => x.action !== "saveUsers");
+        filtered.push(op);
+        saveSyncQueue(filtered);
+      } else if (op.action === "replaceAll") {
+        const usersOps = q.filter((x) => x.action === "saveUsers");
+        usersOps.push(op);
+        saveSyncQueue(usersOps);
+      } else {
+        q.push(op);
+        saveSyncQueue(q);
+      }
+      flushSyncQueue();
+    }
+    async function sendFirebaseOp(op) {
+      const root = normalizeFirebaseRoot(webhookUrl);
+      const jHdr = { "Content-Type": "application/json" };
+      const checkRes = async (res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res; };
+      if (op.action === "upsertRecord" && op.record && op.record.id) {
+        await checkRes(await fetch(`${root}/records/${encodeURIComponent(safeFbKey(op.record.id))}.json`, { method: "PUT", headers: jHdr, body: JSON.stringify(op.record) }));
+      } else if (op.action === "upsertMany" && Array.isArray(op.records)) {
+        const patch = {};
+        op.records.forEach((r) => { if (r && r.id) patch[safeFbKey(r.id)] = r; });
+        await checkRes(await fetch(`${root}/records.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
+      } else if (op.action === "deleteRecords" && Array.isArray(op.ids)) {
+        const patch = {};
+        op.ids.forEach((id) => { patch[safeFbKey(id)] = null; });
+        await checkRes(await fetch(`${root}/records.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
+      } else if (op.action === "replaceAll") {
+        const recMap = {};
+        (op.records || []).forEach((r) => { if (r && r.id) recMap[safeFbKey(r.id)] = r; });
+        const payload = { records: recMap, initialized: true };
+        if (Array.isArray(op.authUsers)) payload.authUsers = op.authUsers;
+        await checkRes(await fetch(`${root}.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(payload) }));
+      } else if (op.action === "saveUsers" && Array.isArray(op.authUsers)) {
+        await checkRes(await fetch(`${root}/authUsers.json`, { method: "PUT", headers: jHdr, body: JSON.stringify(op.authUsers) }));
+      }
+    }
+    async function flushSyncQueue() {
+      if (!webhookUrl || __syncBusy) return;
+      const q = getSyncQueue();
+      if (!q.length) return;
+      const mode = getCloudMode();
+      __syncBusy = true; __syncState = "syncing"; updateSyncBadge();
+      try {
+        while (true) {
+          const cur = getSyncQueue();
+          if (!cur.length) break;
+          const head = cur[0];
+          if (mode === "firebase") {
+            await sendFirebaseOp(head);
+          } else {
+            await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(head) });
+            __lastSheetVersion = "";
+          }
+          const next = getSyncQueue();
+          next.shift();
+          saveSyncQueue(next);
+        }
+        const now = new Date();
+        __lastSyncAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+        __syncState = mode === "firebase" ? "live" : "ok";
+      } catch (e) {
+        __syncState = "error";
+      } finally {
+        __syncBusy = false;
+        updateSyncBadge();
+      }
+    }
+    function applyIncomingUsers(raw) {
+      const hasPendingUsers = getSyncQueue().some((op) => op.action === "saveUsers");
+      const list = Array.isArray(raw) ? raw.filter(Boolean) : (raw && typeof raw === "object") ? Object.values(raw).filter(Boolean) : [];
+      if (hasPendingUsers || !list.length) return;
+      if (JSON.stringify(authUsers) === JSON.stringify(list)) return;
+      authUsers = list;
+      saveUsers();
+      populateStaffSelectors();
+      updatePrintSubtitle();
+      if (currentUser) {
+        const freshUser = authUsers.find((u) => u.id === currentUser.id);
+        if (freshUser && freshUser.active !== false) currentUser = freshUser;
+      }
+      if (isAdmin() && document.getElementById("permissionModal").classList.contains("open")) renderPermissionPanel();
+    }
+    function handleFirebasePayload(evType, payload) {
+      if (!payload || typeof payload !== "object") return;
+      const p = String(payload.path || "/"), d = payload.data;
+      const now = new Date();
+      __lastSyncAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+      __syncState = "live";
+      if (p === "/") {
+        if (d && typeof d === "object") {
+          const recRaw = d.records;
+          const arr = Array.isArray(recRaw) ? recRaw.filter(Boolean) : (recRaw && typeof recRaw === "object") ? Object.values(recRaw).filter((x) => x && x.id) : [];
+          if (d.initialized || arr.length > 0) applyIncomingRecordsDiff(arr, { sort: true, allowToast: __hasInitialCloudPull });
+          if (Array.isArray(d.authUsers)) applyIncomingUsers(d.authUsers);
+        }
+        __hasInitialCloudPull = true;
+      } else if (p === "/records") {
+        if (evType === "patch" && d && typeof d === "object") {
+          const byId = new Map(records.map((r) => [safeFbKey(r.id), { ...r }]));
+          Object.entries(d).forEach(([k, val]) => {
+            if (val === null) byId.delete(k);
+            else if (val && typeof val === "object") byId.set(k, { ...val, id: val.id || k });
+          });
+          applyIncomingRecordsDiff([...byId.values()], { sort: true, allowToast: true });
+        } else {
+          const arr = Array.isArray(d) ? d.filter(Boolean) : (d && typeof d === "object") ? Object.values(d).filter((x) => x && x.id) : [];
+          applyIncomingRecordsDiff(arr, { sort: true, allowToast: true });
+        }
+      } else if (p.startsWith("/records/")) {
+        const parts = p.slice("/records/".length).split("/");
+        const key = decodeURIComponent(parts[0] || "");
+        let nextArr = records.map((r) => ({ ...r }));
+        const idx = nextArr.findIndex((r) => safeFbKey(r.id) === key || r.id === key);
+        if (parts.length === 1) {
+          if (d === null) {
+            if (idx >= 0) nextArr.splice(idx, 1);
+          } else if (d && typeof d === "object") {
+            const rec = idx >= 0 && evType === "patch" ? Object.assign({}, nextArr[idx], d) : { ...d, id: d.id || key };
+            if (idx >= 0) nextArr[idx] = rec; else nextArr.unshift(rec);
+          }
+        } else if (parts.length >= 2 && idx >= 0) {
+          nextArr[idx][parts[1]] = d;
+        }
+        applyIncomingRecordsDiff(nextArr, { sort: false, allowToast: true });
+      } else if (p === "/authUsers" && Array.isArray(d)) {
+        applyIncomingUsers(d);
+      }
+      updateSyncBadge();
+    }
+    function stopCloudStreams() {
+      if (__fbSource) { try { __fbSource.close(); } catch (e) {} __fbSource = null; __fbTargetUrl = ""; }
+      if (__syncTimer) { clearInterval(__syncTimer); __syncTimer = null; }
+    }
+    function startFirebaseStream() {
+      const root = normalizeFirebaseRoot(webhookUrl);
+      if (__fbSource && __fbTargetUrl === root && __fbSource.readyState !== 2) return;
+      stopCloudStreams();
+      if (typeof EventSource === "undefined") { pullFromCloud(true); return; }
+      __fbTargetUrl = root;
+      __syncState = "syncing"; updateSyncBadge();
+      const es = new EventSource(`${root}.json`);
+      __fbSource = es;
+      es.addEventListener("open", () => {
+        if (!getSyncQueue().length) __syncState = "live";
+        updateSyncBadge();
+      });
+      es.addEventListener("put", (ev) => {
+        try { handleFirebasePayload("put", JSON.parse(ev.data)); } catch (e) {}
+      });
+      es.addEventListener("patch", (ev) => {
+        try { handleFirebasePayload("patch", JSON.parse(ev.data)); } catch (e) {}
+      });
+      es.addEventListener("error", () => {
+        if (__fbSource === es) { __syncState = "error"; updateSyncBadge(); }
+      });
+    }
+    async function pollGasVersioned() {
+      if (!webhookUrl || getCloudMode() !== "gas" || document.hidden || __syncBusy) return;
+      try {
+        const sep = webhookUrl.includes("?") ? "&" : "?";
+        const res = await fetch(`${webhookUrl}${sep}vonly=1&_t=${Date.now()}`, { cache: "no-store" });
+        const meta = await res.json();
+        if (meta && meta.v !== undefined) {
+          const sv = String(meta.v);
+          if (!__lastSheetVersion || sv !== __lastSheetVersion) {
+            await pullFromCloud(true);
+            __lastSheetVersion = sv;
+          } else {
+            const now = new Date();
+            __lastSyncAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+            __syncState = "ok"; updateSyncBadge();
+          }
+          return;
+        }
+      } catch (e) {}
+      await pullFromCloud(true);
+    }
+    function ensureSyncListeners() {
+      if (!__syncListenersBound) {
+        __syncListenersBound = true;
+        window.addEventListener("focus", () => {
+          if (!webhookUrl) return;
+          if (getCloudMode() === "firebase") { flushSyncQueue(); startFirebaseStream(); }
+          else syncNow(true);
+        });
+        window.addEventListener("online", () => {
+          if (!webhookUrl) return;
+          flushSyncQueue();
+          if (getCloudMode() === "firebase") startFirebaseStream(); else syncNow(true);
+        });
+      }
+      if (!webhookUrl) { stopCloudStreams(); return; }
+      if (getCloudMode() === "firebase") {
+        startFirebaseStream();
+      } else {
+        if (__fbSource) { try { __fbSource.close(); } catch (e) {} __fbSource = null; __fbTargetUrl = ""; }
+        if (!__syncTimer) __syncTimer = setInterval(() => pollGasVersioned(), 3500);
+      }
+    }
+    function initCloudSync() {
+      if (__bc && !window.__bcSyncBound) {
+        window.__bcSyncBound = true;
+        __bc.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.sender === __tabId || !msg.op) return;
+          if (msg.op.action === "saveUsers" && Array.isArray(msg.op.authUsers)) { applyIncomingUsers(msg.op.authUsers); return; }
+          const next = applyOpToRecordList(records, msg.op);
+          applyIncomingRecordsDiff(next, { sort: false, allowToast: true });
+        };
+      }
+      updateSyncBadge();
+      if (!webhookUrl) return;
+      ensureSyncListeners();
+      if (getCloudMode() === "firebase") flushSyncQueue();
+      else syncNow(true);
+    }
+    async function syncNow(silent = false) {
+      if (!webhookUrl) { if (!silent) showToast("Chưa nhập URL Firebase hoặc Google Apps Script!", "warning"); return; }
+      ensureSyncListeners();
+      await flushSyncQueue();
+      await pullFromCloud(silent);
+    }
     function openSyncModal() {
       const authorized = canApprove();
+      const mode = getCloudMode();
+      const shareUrl = webhookUrl ? `${location.origin && location.origin !== "null" ? location.origin + location.pathname : location.href.split("?")[0]}?sync=${encodeURIComponent(webhookUrl)}` : "";
       document.getElementById("syncModalBody").innerHTML = `
+        <div id="syncLiveBadge" style="padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; font-size:12.5px; font-weight:700;"></div>
         <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px; border-radius:8px; font-size:13px;">
-          <strong>1. Chia sẻ phiếu tăng ca bằng file JSON:</strong>
-          <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
+          <strong>1. Đồng bộ nhanh &amp; Sao lưu JSON:</strong>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            ${webhookUrl ? `<button class="btn btn-primary btn-sm" onclick="syncNow(false)">🔄 Đồng bộ ngay</button>` : ""}
+            ${shareUrl ? `<button class="btn btn-outline btn-sm" onclick="copySyncShareLink()">🔗 Copy link chia sẻ đồng bộ</button>` : ""}
             <button class="btn btn-success btn-sm" onclick="exportJSON()">📤 Xuất file JSON</button>
             ${authorized ? `<label class="btn btn-primary btn-sm" style="cursor:pointer;">📥 Nhập &amp; Gộp JSON<input type="file" accept=".json" style="display:none;" onchange="importAndMergeJSON(event)" /></label>` : ""}
           </div>
         </div>
-        ${authorized ? `<div style="border:1px solid var(--border-light); padding:14px; border-radius:8px;"><strong>2. Đồng bộ trực tuyến Google Sheets:</strong><div class="field-group" style="margin:8px 0 10px;"><label for="cloudWebhookUrl">URL Google Apps Script</label><div style="display:flex; gap:8px;"><input type="url" id="cloudWebhookUrl" value="${escapeHtml(webhookUrl)}" class="form-control" /><button class="btn btn-primary btn-sm" onclick="saveWebhookUrl()">Lưu URL</button></div></div><div style="display:flex; gap:8px;"><button class="btn btn-success btn-sm" onclick="pushToCloud()">⬆ Đẩy lên</button><button class="btn btn-outline btn-sm" onclick="pullFromCloud()">⬇ Tải về</button></div></div>` : ""}`;
+        ${authorized ? `
+        <div style="border:1px solid var(--border-light); padding:14px; border-radius:8px; font-size:13px;">
+          <strong>2. Cấu hình Đồng bộ Thời gian thực (Firebase hoặc Google Sheets):</strong>
+          <div class="field-group" style="margin:8px 0 10px;">
+            <label for="cloudWebhookUrl">URL Firebase Realtime Database <i>(.firebasedatabase.app)</i> HOẶC URL Apps Script <i>(.../exec)</i></label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="url" id="cloudWebhookUrl" value="${escapeHtml(webhookUrl)}" placeholder="https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app" class="form-control" style="flex:1; min-width:220px;" />
+              <button class="btn btn-primary btn-sm" onclick="saveWebhookUrl(true)">⚡ Lưu &amp; Bật Live</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <button class="btn btn-success btn-sm" onclick="pushToCloud()">⬆ Đẩy toàn bộ lên Cloud</button>
+            <button class="btn btn-outline btn-sm" onclick="pullFromCloud(false)">⬇ Tải dữ liệu từ Cloud</button>
+            <button class="btn btn-light btn-sm" onclick="copyAppsScriptCode()">📋 Copy mã Apps Script (Google Sheets)</button>
+          </div>
+          <details ${mode === "firebase" || !webhookUrl ? "open" : ""} style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:10px 12px; font-size:12px; line-height:1.55; margin-bottom:8px;">
+            <summary style="cursor:pointer; font-weight:700; color:#047857;">⚡ Cách 1 (Khuyên dùng - Tức thì &lt; 0.5 giây): Bật Firebase Realtime Database (2 phút)</summary>
+            <ol style="margin:8px 0 0 18px; padding:0;">
+              <li>Vào <b>console.firebase.google.com</b> → bấm <b>Add project</b> (đặt tên bất kỳ, ví dụ <i>tangca-congty</i>).</li>
+              <li>Menu trái chọn <b>Build → Realtime Database → Create Database</b> → chọn vị trí (Singapore) → chọn <b>Start in test mode</b> → bấm Enable.</li>
+              <li>Copy dòng URL hiện ở đầu bảng (dạng <code>https://...-default-rtdb.asia-southeast1.firebasedatabase.app</code>).</li>
+              <li>Dán vào ô URL ở trên → bấm <b>Lưu &amp; Bật Live</b> → bấm <b>Đẩy toàn bộ lên Cloud</b>. Gửi nút <b>Copy link chia sẻ</b> cho đồng nghiệp — từ giờ ai thao tác là màn hình người khác cập nhật <b>ngay lập tức</b>!</li>
+            </ol>
+          </details>
+          <details style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:12px; line-height:1.55;">
+            <summary style="cursor:pointer; font-weight:700; color:#0369a1;">📊 Cách 2 (Lưu trực tiếp thành bảng Google Sheets - Tự cập nhật mỗi 3.5 giây)</summary>
+            <ol style="margin:8px 0 0 18px; padding:0;">
+              <li>Vào <b>sheets.google.com</b> tạo file mới → <b>Extensions → Apps Script</b>, xoá chữ cũ và dán mã từ nút <b>Copy mã Apps Script</b> ở trên, bấm Lưu.</li>
+              <li><b>Deploy → New deployment → Web app</b> → chọn quyền truy cập <b>Anyone (Bất kỳ ai)</b> → Copy link kết thúc bằng <code>/exec</code>.</li>
+              <li>Dán vào ô URL ở trên → bấm <b>Lưu &amp; Bật Live</b> → <b>Đẩy toàn bộ lên Cloud</b>.</li>
+            </ol>
+          </details>
+        </div>` : `<div style="font-size:12px; color:#64748b; padding:4px 2px;">💡 Đăng nhập quyền Quản trị/Người duyệt để cài đặt hoặc đổi đường dẫn đồng bộ Cloud.</div>`}`;
+      updateSyncBadge();
       openModal("syncModal");
+    }
+
+    function copyAppsScriptCode() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(APPS_SCRIPT_CODE).then(() => showToast("Đã copy mã Google Apps Script! Hãy dán vào Code.gs trên Google Sheets.", "success")).catch(() => fallbackCopyText(APPS_SCRIPT_CODE, "Đã copy mã Apps Script!"));
+      } else fallbackCopyText(APPS_SCRIPT_CODE, "Đã copy mã Apps Script!");
+    }
+    function copySyncShareLink() {
+      if (!webhookUrl) { showToast("Chưa có URL đồng bộ!", "warning"); return; }
+      const base = location.origin && location.origin !== "null" ? (location.origin + location.pathname) : location.href.split("?")[0];
+      const url = `${base}?sync=${encodeURIComponent(webhookUrl)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast("Đã copy link chia sẻ! Ai mở link này sẽ tự đồng bộ thời gian thực.", "success")).catch(() => fallbackCopyText(url, "Đã copy link chia sẻ!"));
+      } else fallbackCopyText(url, "Đã copy link chia sẻ!");
+    }
+    function fallbackCopyText(txt, okMsg) {
+      const ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); showToast(okMsg, "success"); } catch (e) { showToast("Không copy tự động được, hãy mở Console hoặc copy thủ công.", "error"); }
+      document.body.removeChild(ta);
     }
 
     function csvEscape(v) { return `"${String(v == null ? "" : v).replace(/"/g, '""')}"`; }
@@ -2118,10 +2695,87 @@
       showToast("Đã xuất file Excel (.csv).", "success");
     }
     function exportJSON() { const b = new Blob([JSON.stringify(records, null, 2)], { type: "application/json;charset=utf-8;" }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `PhieuTangCa_${getTodayISO()}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); }
-    function importAndMergeJSON(e) { if (!canApprove()) return; const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = (ev) => { try { const arr = JSON.parse(ev.target.result); if (!Array.isArray(arr)) throw new Error("Sai định dạng"); const ids = new Set(records.map((r) => r.id)); let c = 0; arr.forEach((it) => { if (it && it.id && it.fullName && it.date && !ids.has(it.id)) { it.status = "pending"; it.approver = ""; it.approvalNote = ""; records.push(it); ids.add(it.id); c++; } }); saveRecords(); renderAll(); closeModal("syncModal"); showToast(`Đã gộp ${c} phiếu mới.`, "success"); } catch (err) { showToast("Lỗi JSON: " + err.message, "error"); } }; rd.readAsText(f); e.target.value = ""; }
-    function saveWebhookUrl() { if (!canApprove()) return; webhookUrl = document.getElementById("cloudWebhookUrl").value.trim(); localStorage.setItem(WEBHOOK_KEY, webhookUrl); showToast("Đã lưu URL.", "success"); }
-    async function pushToCloud() { if (!canApprove()) return; saveWebhookUrl(); if (!webhookUrl) return; try { await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(isAdmin() ? { records, authUsers } : { records }) }); showToast("Đã đẩy lên Google Sheets!", "success"); } catch (e) { showToast("Lỗi: " + e.message, "error"); } }
-    async function pullFromCloud() { if (!canApprove()) return; saveWebhookUrl(); if (!webhookUrl) return; try { const res = await fetch(webhookUrl), data = await res.json(); if (Array.isArray(data)) records = data; else if (data && Array.isArray(data.records)) { records = data.records; if (isAdmin() && Array.isArray(data.authUsers) && data.authUsers.length) { authUsers = data.authUsers; saveUsers(); populateStaffSelectors(); } } saveRecords(); renderAll(); closeModal("syncModal"); showToast("Đã tải dữ liệu về.", "success"); } catch (e) { showToast("Lỗi: " + e.message, "error"); } }
+    function importAndMergeJSON(e) { if (!canApprove()) return; const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = (ev) => { try { const arr = JSON.parse(ev.target.result); if (!Array.isArray(arr)) throw new Error("Sai định dạng"); const ids = new Set(records.map((r) => r.id)); const added = []; arr.forEach((it) => { if (it && it.id && it.fullName && it.date && !ids.has(it.id)) { it.status = it.status || "pending"; it.approver = it.approver || ""; it.approvalNote = it.approvalNote || ""; records.push(it); added.push(it); ids.add(it.id); } }); saveRecords(); if (added.length) enqueueSync({ action: "upsertMany", records: added }); renderAll(); closeModal("syncModal"); showToast(`Đã gộp ${added.length} phiếu mới.`, "success"); } catch (err) { showToast("Lỗi JSON: " + err.message, "error"); } }; rd.readAsText(f); e.target.value = ""; }
+    function saveWebhookUrl(andConnect = false) {
+      if (!canApprove()) return;
+      const inp = document.getElementById("cloudWebhookUrl");
+      if (inp) webhookUrl = inp.value.trim();
+      localStorage.setItem(WEBHOOK_KEY, webhookUrl);
+      __lastSheetVersion = ""; __hasInitialCloudPull = false;
+      stopCloudStreams();
+      updateSyncBadge();
+      if (!webhookUrl) { showToast("Đã gỡ kết nối Cloud.", "info"); openSyncModal(); return; }
+      ensureSyncListeners();
+      if (andConnect) {
+        showToast(getCloudMode() === "firebase" ? "Đã bật Live Thời gian thực!" : "Đã kết nối Google Sheets (cập nhật mỗi 3.5s)!", "success");
+        syncNow(false);
+        openSyncModal();
+      } else showToast("Đã lưu URL đồng bộ.", "success");
+    }
+    async function pushToCloud() {
+      if (!canApprove()) return;
+      saveWebhookUrl(false);
+      if (!webhookUrl) { showToast("Hãy nhập URL Firebase hoặc Google Apps Script!", "warning"); return; }
+      __syncState = "syncing"; updateSyncBadge();
+      try {
+        const op = isAdmin() ? { action: "replaceAll", records, authUsers } : { action: "replaceAll", records };
+        if (getCloudMode() === "firebase") {
+          await sendFirebaseOp(op);
+          __syncState = "live";
+        } else {
+          await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(op) });
+          __lastSheetVersion = "";
+          __syncState = "ok";
+        }
+        saveSyncQueue([]);
+        const now = new Date();
+        __lastSyncAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+        updateSyncBadge();
+        showToast(`Đã đẩy toàn bộ ${records.length} phiếu lên Cloud!`, "success");
+      } catch (e) { __syncState = "error"; updateSyncBadge(); showToast("Lỗi đẩy dữ liệu: " + e.message, "error"); }
+    }
+    async function pullFromCloud(silent = false) {
+      if (!webhookUrl) return;
+      if (!silent && canApprove()) { const inp = document.getElementById("cloudWebhookUrl"); if (inp) { webhookUrl = inp.value.trim(); localStorage.setItem(WEBHOOK_KEY, webhookUrl); } }
+      if (!webhookUrl) return;
+      __syncState = "syncing"; updateSyncBadge();
+      try {
+        if (getCloudMode() === "firebase") {
+          const root = normalizeFirebaseRoot(webhookUrl);
+          const res = await fetch(`${root}.json?_t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const d = await res.json();
+          if (d && typeof d === "object") {
+            const recRaw = d.records;
+            const arr = Array.isArray(recRaw) ? recRaw.filter(Boolean) : (recRaw && typeof recRaw === "object") ? Object.values(recRaw).filter((x) => x && x.id) : [];
+            if (d.initialized || arr.length > 0) applyIncomingRecordsDiff(arr, { sort: true, allowToast: __hasInitialCloudPull && !silent ? false : __hasInitialCloudPull });
+            if (Array.isArray(d.authUsers)) applyIncomingUsers(d.authUsers);
+          }
+          __hasInitialCloudPull = true;
+          __syncState = "live";
+        } else {
+          const sep = webhookUrl.includes("?") ? "&" : "?";
+          const res = await fetch(`${webhookUrl}${sep}_t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            if (data.length) applyIncomingRecordsDiff(data, { sort: false, allowToast: __hasInitialCloudPull && silent });
+          } else if (data && Array.isArray(data.records)) {
+            if (data.v !== undefined) __lastSheetVersion = String(data.v);
+            if (data.initialized || data.records.length > 0) applyIncomingRecordsDiff(data.records, { sort: false, allowToast: __hasInitialCloudPull && silent });
+            if (Array.isArray(data.authUsers)) applyIncomingUsers(data.authUsers);
+          }
+          __hasInitialCloudPull = true;
+          __syncState = "ok";
+        }
+        const now = new Date();
+        __lastSyncAt = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+        updateSyncBadge();
+        if (!silent) showToast(`Đã đồng bộ ${records.length} phiếu mới nhất!`, "success");
+      } catch (e) {
+        __syncState = "error"; updateSyncBadge();
+        if (!silent) showToast("Lỗi tải dữ liệu: " + e.message, "error");
+      }
+    }
 
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
