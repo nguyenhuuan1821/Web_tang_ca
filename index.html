@@ -1051,8 +1051,8 @@
     const WEBHOOK_KEY = "CHAM_TANG_CA_OL_WEBHOOK_V4";
     const PENDING_SYNC_KEY = "CHAM_TANG_CA_OL_PENDING_V4";
     const PRINT_CFG_KEY = "CHAM_TANG_CA_OL_PRINTCFG_V4";
-    // Dán URL Google Apps Script Web App (/exec) vào đây nếu muốn ai mở file/link cũng tự động đồng bộ luôn:
-    const DEFAULT_CLOUD_URL = "";
+    // URL Web App Google Apps Script đã kết nối sẵn để ai mở web cũng tự đồng bộ:
+    const DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbz3s0Z1WTdY8fw3D1Rk0NLs_noiLrfSOfmWpfFFRo7m0ADNhv-MuWAKBxd5Jg8Tu2o_eg/exec";
     const WEEKDAYS_VI = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
     const WD_SHORT_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -1121,7 +1121,8 @@
           localStorage.setItem(WEBHOOK_KEY, sp.trim());
         }
       } catch (e) {}
-      webhookUrl = localStorage.getItem(WEBHOOK_KEY) || DEFAULT_CLOUD_URL || "";
+      const savedHook = (localStorage.getItem(WEBHOOK_KEY) || "").trim();
+      webhookUrl = isValidCloudUrl(savedHook) ? savedHook : (DEFAULT_CLOUD_URL || "");
     }
 
     function openLoginModal() {
@@ -2282,7 +2283,7 @@ function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }`;
 
-    let __syncBusy = false, __syncTimer = null, __syncListenersBound = false, __syncState = "local", __lastSyncAt = "";
+    let __syncBusy = false, __pullBusy = false, __syncTimer = null, __syncListenersBound = false, __syncState = "local", __lastSyncAt = "", __syncFailCount = 0, __pollCtrl = null, __resumeTimer = null, __fbErrTimer = null;
     function getSyncQueue() { try { const q = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || "[]"); return Array.isArray(q) ? q : []; } catch (e) { return []; } }
     function saveSyncQueue(q) { try { localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(q)); } catch (e) {} updateSyncBadge(); }
     function updateSyncBadge() {
@@ -2295,7 +2296,7 @@ function jsonOut_(obj) {
         else if (qLen > 0) { btn.textContent = `☁ Chờ gửi (${qLen})`; btn.title = "Có thay đổi offline đang chờ gửi"; }
         else if (__syncState === "error") { btn.textContent = "⚠ Mất kết nối"; btn.title = "Kiểm tra lại URL hoặc kết nối mạng — bấm để thử lại"; }
         else if (mode === "firebase") { btn.textContent = "🟢 Live · Thời gian thực"; btn.title = `Đang đẩy trực tiếp < 0.5 giây${__lastSyncAt ? " · " + __lastSyncAt : ""}`; }
-        else { btn.textContent = __lastSyncAt ? `🟢 Sheet 3s (${__lastSyncAt})` : "🟢 Kết nối Sheet (3s)"; btn.title = "Tự động kiểm tra cập nhật mới từ Google Sheets mỗi 3.5 giây"; }
+        else { btn.textContent = __lastSyncAt ? `🟢 Sheet 4s (${__lastSyncAt})` : "🟢 Kết nối Sheet (4s)"; btn.title = "Tự động kiểm tra cập nhật mới từ Google Sheets mỗi 4 giây khi đang mở tab"; }
       }
       const badge = document.getElementById("syncLiveBadge");
       if (badge) {
@@ -2303,7 +2304,7 @@ function jsonOut_(obj) {
         else if (qLen > 0) badge.innerHTML = `<span style="color:#b45309;">🟠 Đang gửi ${qLen} thao tác (${__syncState === "error" ? "kiểm tra mạng/quyền ghi" : "đang đẩy..."})</span>`;
         else if (__syncState === "error") badge.innerHTML = `<span style="color:#dc2626;">🔴 Mất kết nối máy chủ — thay đổi mới đã được giữ trong hàng chờ an toàn</span>`;
         else if (mode === "firebase") badge.innerHTML = `<span style="color:#15803d;">🟢 Đang bật LIVE Thời gian thực (Firebase SSE &lt; 0.5 giây)${__lastSyncAt ? ` · ${__lastSyncAt}` : ""}</span>`;
-        else badge.innerHTML = `<span style="color:#15803d;">🟢 Đã kết nối Google Sheets (Tự kiểm tra thay đổi mỗi 3.5 giây)${__lastSyncAt ? ` · ${__lastSyncAt}` : ""}</span>`;
+        else badge.innerHTML = `<span style="color:#15803d;">🟢 Đã kết nối Google Sheets (Tự kiểm tra thay đổi mỗi 4 giây)${__lastSyncAt ? ` · ${__lastSyncAt}` : ""}</span>`;
       }
     }
     function markRecentLocalIds(op) {
@@ -2440,7 +2441,8 @@ function jsonOut_(obj) {
           if (mode === "firebase") {
             await sendFirebaseOp(head);
           } else {
-            await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(head) });
+            const bodyStr = JSON.stringify(head);
+            await fetch(webhookUrl, { method: "POST", mode: "no-cors", keepalive: bodyStr.length < 60000, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: bodyStr });
             __lastSheetVersion = "";
           }
           const next = getSyncQueue();
@@ -2519,7 +2521,13 @@ function jsonOut_(obj) {
       }
       updateSyncBadge();
     }
+    function abortInFlightPoll() {
+      if (__pollCtrl) { try { __pollCtrl.abort(); } catch (e) {} __pollCtrl = null; }
+    }
     function stopCloudStreams() {
+      abortInFlightPoll();
+      if (__resumeTimer) { clearTimeout(__resumeTimer); __resumeTimer = null; }
+      if (__fbErrTimer) { clearTimeout(__fbErrTimer); __fbErrTimer = null; }
       if (__fbSource) { try { __fbSource.close(); } catch (e) {} __fbSource = null; __fbTargetUrl = ""; }
       if (__syncTimer) { clearInterval(__syncTimer); __syncTimer = null; }
     }
@@ -2533,6 +2541,8 @@ function jsonOut_(obj) {
       const es = new EventSource(`${root}.json`);
       __fbSource = es;
       es.addEventListener("open", () => {
+        if (__fbErrTimer) { clearTimeout(__fbErrTimer); __fbErrTimer = null; }
+        __syncFailCount = 0;
         if (!getSyncQueue().length) __syncState = "live";
         updateSyncBadge();
       });
@@ -2543,16 +2553,33 @@ function jsonOut_(obj) {
         try { handleFirebasePayload("patch", JSON.parse(ev.data)); } catch (e) {}
       });
       es.addEventListener("error", () => {
-        if (__fbSource === es) { __syncState = "error"; updateSyncBadge(); }
+        if (__fbSource !== es || document.hidden) return;
+        if (navigator.onLine === false) { __syncState = "error"; updateSyncBadge(); return; }
+        if (__fbErrTimer) clearTimeout(__fbErrTimer);
+        __fbErrTimer = setTimeout(() => {
+          if (__fbSource === es && !document.hidden && es.readyState !== 1) {
+            __syncState = "error"; updateSyncBadge();
+          }
+        }, 4500);
       });
     }
     async function pollGasVersioned() {
-      if (!webhookUrl || getCloudMode() !== "gas" || document.hidden || __syncBusy) return;
+      if (!webhookUrl || getCloudMode() !== "gas" || document.hidden || __syncBusy || __pullBusy) return;
+      abortInFlightPoll();
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      __pollCtrl = ctrl;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000) : 0;
       try {
         const sep = webhookUrl.includes("?") ? "&" : "?";
-        const res = await fetch(`${webhookUrl}${sep}vonly=1&_t=${Date.now()}`, { cache: "no-store" });
+        const fetchOpts = { cache: "no-store" };
+        if (ctrl) fetchOpts.signal = ctrl.signal;
+        const res = await fetch(`${webhookUrl}${sep}vonly=1&_t=${Date.now()}`, fetchOpts);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const meta = await res.json();
+        if (tid) clearTimeout(tid);
+        if (__pollCtrl === ctrl) __pollCtrl = null;
         if (meta && meta.v !== undefined) {
+          __syncFailCount = 0;
           const sv = String(meta.v);
           if (!__lastSheetVersion || sv !== __lastSheetVersion) {
             await pullFromCloud(true);
@@ -2564,21 +2591,45 @@ function jsonOut_(obj) {
           }
           return;
         }
-      } catch (e) {}
-      await pullFromCloud(true);
+        await pullFromCloud(true);
+      } catch (e) {
+        if (tid) clearTimeout(tid);
+        if (__pollCtrl === ctrl) __pollCtrl = null;
+        if (document.hidden || (e && e.name === "AbortError") || (ctrl && ctrl.signal.aborted)) return;
+        __syncFailCount++;
+        if (navigator.onLine === false || __syncFailCount >= 3) {
+          __syncState = "error"; updateSyncBadge();
+        }
+      }
+    }
+    function scheduleResumeSync(delayMs = 350) {
+      if (!webhookUrl || document.hidden) return;
+      if (__resumeTimer) clearTimeout(__resumeTimer);
+      __resumeTimer = setTimeout(() => {
+        __resumeTimer = null;
+        if (!webhookUrl || document.hidden) return;
+        __syncFailCount = 0;
+        if (getCloudMode() === "firebase") { flushSyncQueue(); startFirebaseStream(); }
+        else syncNow(true);
+      }, delayMs);
     }
     function ensureSyncListeners() {
       if (!__syncListenersBound) {
         __syncListenersBound = true;
-        window.addEventListener("focus", () => {
-          if (!webhookUrl) return;
-          if (getCloudMode() === "firebase") { flushSyncQueue(); startFirebaseStream(); }
-          else syncNow(true);
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) {
+            if (__resumeTimer) { clearTimeout(__resumeTimer); __resumeTimer = null; }
+            abortInFlightPoll();
+          } else if (webhookUrl) {
+            scheduleResumeSync(350);
+          }
         });
+        window.addEventListener("focus", () => { if (webhookUrl && !document.hidden) scheduleResumeSync(350); });
         window.addEventListener("online", () => {
           if (!webhookUrl) return;
+          __syncFailCount = 0;
           flushSyncQueue();
-          if (getCloudMode() === "firebase") startFirebaseStream(); else syncNow(true);
+          if (!document.hidden) scheduleResumeSync(250);
         });
       }
       if (!webhookUrl) { stopCloudStreams(); return; }
@@ -2586,7 +2637,7 @@ function jsonOut_(obj) {
         startFirebaseStream();
       } else {
         if (__fbSource) { try { __fbSource.close(); } catch (e) {} __fbSource = null; __fbTargetUrl = ""; }
-        if (!__syncTimer) __syncTimer = setInterval(() => pollGasVersioned(), 3500);
+        if (!__syncTimer) __syncTimer = setInterval(() => pollGasVersioned(), 4000);
       }
     }
     function initCloudSync() {
@@ -2738,11 +2789,19 @@ function jsonOut_(obj) {
       if (!webhookUrl) return;
       if (!silent && canApprove()) { const inp = document.getElementById("cloudWebhookUrl"); if (inp) { webhookUrl = inp.value.trim(); localStorage.setItem(WEBHOOK_KEY, webhookUrl); } }
       if (!webhookUrl) return;
-      __syncState = "syncing"; updateSyncBadge();
+      if (silent && __pullBusy) return;
+      __pullBusy = true;
+      if (!silent || !__hasInitialCloudPull) { __syncState = "syncing"; updateSyncBadge(); }
+      abortInFlightPoll();
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      __pollCtrl = ctrl;
+      const tid = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 16000) : 0;
+      const fetchOpts = { cache: "no-store" };
+      if (ctrl) fetchOpts.signal = ctrl.signal;
       try {
         if (getCloudMode() === "firebase") {
           const root = normalizeFirebaseRoot(webhookUrl);
-          const res = await fetch(`${root}.json?_t=${Date.now()}`, { cache: "no-store" });
+          const res = await fetch(`${root}.json?_t=${Date.now()}`, fetchOpts);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const d = await res.json();
           if (d && typeof d === "object") {
@@ -2751,11 +2810,13 @@ function jsonOut_(obj) {
             if (d.initialized || arr.length > 0) applyIncomingRecordsDiff(arr, { sort: true, allowToast: __hasInitialCloudPull && !silent ? false : __hasInitialCloudPull });
             if (Array.isArray(d.authUsers)) applyIncomingUsers(d.authUsers);
           }
+          __syncFailCount = 0;
           __hasInitialCloudPull = true;
           __syncState = "live";
         } else {
           const sep = webhookUrl.includes("?") ? "&" : "?";
-          const res = await fetch(`${webhookUrl}${sep}_t=${Date.now()}`, { cache: "no-store" });
+          const res = await fetch(`${webhookUrl}${sep}_t=${Date.now()}`, fetchOpts);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           if (Array.isArray(data)) {
             if (data.length) applyIncomingRecordsDiff(data, { sort: false, allowToast: __hasInitialCloudPull && silent });
@@ -2764,6 +2825,7 @@ function jsonOut_(obj) {
             if (data.initialized || data.records.length > 0) applyIncomingRecordsDiff(data.records, { sort: false, allowToast: __hasInitialCloudPull && silent });
             if (Array.isArray(data.authUsers)) applyIncomingUsers(data.authUsers);
           }
+          __syncFailCount = 0;
           __hasInitialCloudPull = true;
           __syncState = "ok";
         }
@@ -2772,8 +2834,16 @@ function jsonOut_(obj) {
         updateSyncBadge();
         if (!silent) showToast(`Đã đồng bộ ${records.length} phiếu mới nhất!`, "success");
       } catch (e) {
-        __syncState = "error"; updateSyncBadge();
+        if (silent && (document.hidden || (e && e.name === "AbortError") || (ctrl && ctrl.signal.aborted))) return;
+        __syncFailCount++;
+        if (!silent || navigator.onLine === false || __syncFailCount >= 3) {
+          __syncState = "error"; updateSyncBadge();
+        }
         if (!silent) showToast("Lỗi tải dữ liệu: " + e.message, "error");
+      } finally {
+        if (tid) clearTimeout(tid);
+        if (__pollCtrl === ctrl) __pollCtrl = null;
+        __pullBusy = false;
       }
     }
 
