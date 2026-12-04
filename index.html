@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tăng ca</title>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text-main: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+
+      --approved: #059669;
+      --approved-bg: #ecfdf5;
+      --approved-border: #a7f3d0;
+
+      --rejected: #dc2626;
+      --rejected-bg: #fef2f2;
+      --rejected-border: #fecaca;
+
+      --pending: #d97706;
+      --pending-bg: #fffbeb;
+      --pending-border: #fde68a;
+
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --purple-border: #ddd6fe;
+
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: var(--season-bg, linear-gradient(135deg, #e0f2fe 0%, #eef2ff 50%, #f1f5f9 100%));
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      transition: background 0.6s ease;
+    }
+
+    /* Animated Seasonal Backdrop & Canvas */
+    #seasonBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .season-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(70px);
+      opacity: 0.45;
+      transition: background 0.8s ease;
+      animation: seasonFloat 14s ease-in-out infinite alternate;
+    }
+    .season-orb-1 {
+      width: 520px; height: 520px;
+      top: -140px; left: -90px;
+      background: var(--season-orb1, rgba(56, 189, 248, 0.35));
+    }
+    .season-orb-2 {
+      width: 480px; height: 480px;
+      bottom: -140px; right: -80px;
+      background: var(--season-orb2, rgba(129, 140, 248, 0.32));
+      animation-delay: -7s;
+    }
+    @keyframes seasonFloat {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(38px, 26px, 0) scale(1.08); }
+      100% { transform: translate3d(-24px, 42px, 0) scale(0.95); }
+    }
+    #bgVideoWrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+    #bgVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #bgVideoScrim {
+      display: none;
+    }
+    body.video-bg-active #bgVideoWrap { opacity: 1; }
+    body.video-bg-active #seasonBackdrop,
+    body.video-bg-active #seasonCanvas,
+    body.video-bg-active #seasonLandscape,
+    body.video-bg-active #seasonPanoramaCard { display: none !important; }
+    body.video-bg-active .container { padding: 0 20px 56px; }
+    body.video-bg-active .topbar {
+      background: var(--season-header-glass, rgba(15, 23, 42, 0.36));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
+    }
+    body.video-bg-active .card {
+      background: rgba(255, 255, 255, 0.60);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-color: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+    }
+    body.video-bg-active .card-header,
+    body.video-bg-active .toolbar {
+      background: rgba(255, 255, 255, 0.36);
+      border-bottom-color: rgba(255, 255, 255, 0.45);
+    }
+    body.video-bg-active .card-body { background: transparent !important; }
+    body.video-bg-active .person-chart-card {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+    body.video-bg-active .table-wrap { background: rgba(255, 255, 255, 0.46); }
+    body.video-bg-active thead th,
+    body.video-bg-active tfoot td { background: rgba(248, 250, 252, 0.86); }
+    body.video-bg-active .form-control,
+    body.video-bg-active .filter-input { background: rgba(255, 255, 255, 0.76); }
+    body.video-bg-active .ts-preview-wrap { background: rgba(255, 255, 255, 0.82); }
+    #seasonCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #seasonLandscape {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 230px;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.94;
+      overflow: hidden;
+    }
+    #seasonLandscape svg, #seasonPanoramaSvg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .season-panorama-card {
+      position: relative;
+      height: 136px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+      background: var(--season-bg, linear-gradient(135deg, #e0f2fe, #eef2ff));
+    }
+    .season-panorama-card.collapsed {
+      height: 40px;
+    }
+    .season-panorama-card.collapsed #seasonPanoramaSvg {
+      display: none;
+    }
+    .season-panorama-bar {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .season-scene-chip {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.62);
+      color: #ffffff;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+    }
+    .season-toggle-btn {
+      pointer-events: auto;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.86);
+      color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .season-toggle-btn:hover { background: #ffffff; }
+    .sc-sway { transform-box: fill-box; transform-origin: bottom center; animation: scTreeSway 5.5s ease-in-out infinite; }
+    .sc-sway-slow { transform-box: fill-box; transform-origin: bottom center; animation: scTreeSway 7.5s ease-in-out infinite alternate-reverse; }
+    .sc-bob { transform-box: fill-box; transform-origin: center bottom; animation: scGentleBob 3.2s ease-in-out infinite; }
+    .sc-drift { animation: scCloudDrift 26s ease-in-out infinite alternate; }
+    .sc-twinkle { transform-box: fill-box; transform-origin: center; animation: scTwinkle 2.4s ease-in-out infinite; }
+    .sc-flag { transform-box: fill-box; transform-origin: left center; animation: scFlagWave 2.1s ease-in-out infinite; }
+    .sc-smoke { animation: scSmokeRise 4.2s ease-out infinite; }
+    @keyframes scTreeSway { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(2.1deg); } }
+    @keyframes scGentleBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes scCloudDrift { 0% { transform: translateX(-18px); } 100% { transform: translateX(26px); } }
+    @keyframes scTwinkle { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.1); } }
+    @keyframes scFlagWave { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-3.2deg) scaleX(0.95); } }
+    @keyframes scSmokeRise { 0% { opacity: 0.72; transform: translate(0, 0) scale(0.8); } 100% { opacity: 0; transform: translate(18px, -28px) scale(1.55); } }
+
+    /* Header */
+    .topbar {
+      background: var(--season-header, linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0369a1 100%));
+      color: #ffffff;
+      padding: 14px 24px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.24);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      overflow: hidden;
+      transition: background 0.6s ease;
+    }
+    .topbar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 14% 30%, rgba(255, 255, 255, 0.16), transparent 46%),
+                  radial-gradient(circle at 86% 20%, rgba(255, 255, 255, 0.12), transparent 42%);
+      pointer-events: none;
+    }
+
+    .topbar-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 50px; height: 50px; border-radius: 15px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08));
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      backdrop-filter: blur(8px);
+      animation: emblemGlow 4s ease-in-out infinite;
+    }
+    @keyframes emblemGlow {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-2px) scale(1.04); }
+    }
+    .brand-title {
+      font-family: "Segoe UI", "Trebuchet MS", Georgia, sans-serif;
+      font-size: clamp(27px, 2.7vw, 35px);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.9px;
+      line-height: 1.05;
+      background: linear-gradient(110deg, #ffffff 0%, var(--brand-accent-a, #fde68a) 35%, #ffffff 54%, var(--brand-accent-b, #93c5fd) 78%, #ffffff 100%);
+      background-size: 230% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.28));
+      animation: brandShimmer 6.5s ease-in-out infinite;
+      display: inline-block;
+      padding-right: 6px;
+    }
+    .brand-title::after {
+      content: "";
+      display: block;
+      height: 3px;
+      margin-top: 3px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--brand-accent-a, #fde68a), var(--brand-accent-b, #93c5fd), transparent);
+      opacity: 0.92;
+    }
+    @keyframes brandShimmer {
+      0%, 100% { background-position: 0% center; }
+      50% { background-position: 100% center; }
+    }
+    .season-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      letter-spacing: 0.2px;
+    }
+    .theme-select-top {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .theme-select-top option { color: #0f172a; background: #ffffff; }
+    @media (prefers-reduced-motion: reduce) {
+      .season-orb, .brand-icon, .brand-title, .sc-sway, .sc-sway-slow, .sc-bob, .sc-drift, .sc-twinkle, .sc-flag, .sc-smoke { animation: none !important; }
+    }
+
+    .topbar-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+
+    .auth-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(167, 243, 208, 0.55);
+      color: #ecfdf5;
+      padding: 6px 12px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 700;
+    }
+    .auth-badge.admin {
+      background: rgba(139, 92, 246, 0.3);
+      border-color: rgba(221, 214, 254, 0.65);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; border: 1px solid transparent; transition: all 0.18s ease;
+      white-space: nowrap; font-family: inherit;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
+
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28); }
+    .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; }
+    .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #ffffff; }
+    .btn-purple { background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff; box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3); }
+    .btn-light { background: rgba(255, 255, 255, 0.14); color: #ffffff; border-color: rgba(255, 255, 255, 0.25); }
+    .btn-light:hover { background: rgba(255, 255, 255, 0.24); }
+    .btn-outline { background: #ffffff; color: var(--text-main); border-color: var(--border); }
+    .btn-outline:hover { background: var(--bg-subtle); border-color: #94a3b8; }
+    .btn-soft-red { background: var(--rejected-bg); color: var(--rejected); border-color: var(--rejected-border); }
+
+    .hidden { display: none !important; }
+
+    .container {
+      max-width: 1520px;
+      margin: 20px auto;
+      padding: 0 20px 185px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* KPI Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .kpi-card {
+      background: var(--bg-card); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-sm);
+      position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+    }
+    .kpi-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary); }
+    .kpi-card.kpi-approved::before { background: linear-gradient(180deg, #34d399, #059669); }
+    .kpi-card.kpi-pending::before { background: linear-gradient(180deg, #fbbf24, #d97706); }
+    .kpi-card.kpi-rejected::before { background: linear-gradient(180deg, #f87171, #dc2626); }
+    .kpi-card.kpi-total::before { background: linear-gradient(180deg, #60a5fa, #2563eb); }
+
+    .kpi-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.45px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+    .kpi-value { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .kpi-approved .kpi-value { color: var(--approved); }
+    .kpi-pending .kpi-value { color: var(--pending); }
+    .kpi-rejected .kpi-value { color: var(--rejected); }
+    .kpi-total .kpi-value { color: var(--primary); }
+    .kpi-sub { font-size: 12.5px; color: var(--text-secondary); }
+
+    /* Cards */
+    .card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 20px;
+      background: linear-gradient(90deg, rgba(248, 250, 252, 0.85) 0%, rgba(255, 255, 255, 0.95) 100%);
+      border-bottom: 1px solid var(--border-light);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+    .card-body { padding: 18px 20px; }
+
+    /* Form Grid */
+    .form-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .col-span-3 { grid-column: span 3; }
+    .col-span-4 { grid-column: span 4; }
+    .col-span-6 { grid-column: span 6; }
+    .col-span-8 { grid-column: span 8; }
+    .col-span-12 { grid-column: span 12; }
+
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
+    .field-group label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+    .req { color: var(--rejected); margin-left: 2px; }
+
+    .form-control {
+      width: 100%; padding: 8.5px 11px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13.5px; color: var(--text-main);
+      background-color: #ffffff; font-family: inherit;
+    }
+    .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .form-control[readonly] { background-color: #f8fafc; color: #334155; font-weight: 600; cursor: default; }
+
+    .day-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 99px;
+      font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary);
+    }
+    .day-badge.weekend { background: #fef3c7; color: #b45309; }
+
+    .quick-chips {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light);
+    }
+    .quick-chips span { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+    .chip-btn {
+      padding: 4px 11px; border-radius: 99px; border: 1px solid var(--border);
+      background: var(--bg-subtle); color: var(--text-secondary);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip-btn:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+    .form-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+
+    /* Toolbar & Table */
+    .toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; padding: 14px 20px;
+      border-bottom: 1px solid var(--border-light); background: #ffffff;
+    }
+    .filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .filter-input { padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; background: #ffffff; color: var(--text-main); font-family: inherit; }
+
+    .bulk-bar { display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 20px; background: #eff6ff; border-bottom: 1px solid #bfdbfe; }
+    .bulk-bar.active { display: flex; }
+
+    .table-wrap { overflow-x: auto; width: 100%; }
+    .records-scroll-wrap { overflow-y: auto; max-height: 620px; position: relative; }
+    .records-scroll-wrap thead th { position: sticky; top: 0; z-index: 6; box-shadow: inset 0 -1px 0 var(--border-light); }
+    .records-scroll-wrap tfoot td { position: sticky; bottom: 0; z-index: 6; box-shadow: inset 0 2px 0 var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--border-light); text-align: left; vertical-align: middle; }
+    th { background: var(--bg-subtle); color: var(--text-secondary); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; border-top: 1px solid var(--border-light); }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #eef2ff; color: var(--primary); }
+    tbody tr:hover { background-color: var(--bg-hover); }
+    tfoot td { background: #f8fafc; font-weight: 700; border-top: 2px solid var(--border); }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+
+    .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .status-approved { background: var(--approved-bg); color: var(--approved); border: 1px solid var(--approved-border); }
+    .status-rejected { background: var(--rejected-bg); color: var(--rejected); border: 1px solid var(--rejected-border); }
+    .status-pending  { background: var(--pending-bg); color: var(--pending); border: 1px solid var(--pending-border); }
+
+    .approval-select { padding: 5px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 700; font-family: inherit; cursor: pointer; outline: none; }
+    .approval-select.st-pending { background: var(--pending-bg); color: var(--pending); border: 1.5px solid var(--pending); }
+    .approval-select.st-approved { background: var(--approved-bg); color: var(--approved); border: 1.5px solid var(--approved); }
+    .approval-select.st-rejected { background: var(--rejected-bg); color: var(--rejected); border: 1.5px solid var(--rejected); }
+
+    .meta-sub { display: block; font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+    .task-cell { max-width: 300px; min-width: 190px; white-space: normal; word-break: break-word; }
+    .actions-cell { white-space: nowrap; }
+    .actions-wrap { display: flex; gap: 5px; align-items: center; justify-content: center; }
+
+    /* ===================================================================== */
+    /* PER-PERSON INDIVIDUAL CHARTS (TỪNG NGƯỜI THEO TUẦN / THÁNG / NĂM)    */
+    /* ===================================================================== */
+    .period-pills {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+    .period-pill {
+      padding: 6px 14px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      font-family: inherit;
+    }
+    .period-pill.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    .person-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 18px;
+    }
+
+    .person-chart-card {
+      background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .person-chart-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+    }
+
+    .person-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border-light);
+    }
+
+    .person-id-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .person-total-pill {
+      text-align: right;
+    }
+    .person-total-pill strong {
+      display: block;
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .person-total-pill span {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .svg-bar-rect { transition: opacity 0.2s ease, transform 0.2s ease; cursor: pointer; }
+    .svg-bar-rect:hover { opacity: 0.88; }
+
+    /* Summary Grid (3 Cards: Staff, Week, Month, plus Year) */
+    .summary-quad-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .progress-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.35s ease; }
+
+    .empty-state { text-align: center; padding: 34px 16px; color: var(--text-muted); }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; backdrop-filter: blur(3px); }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #ffffff; border-radius: 14px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28); }
+    .modal-header { padding: 15px 20px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { font-size: 16px; font-weight: 700; }
+    .modal-close { background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer; padding: 2px 8px; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .modal-footer { padding: 14px 20px; border-top: 1px solid var(--border-light); background: var(--bg-subtle); display: flex; justify-content: flex-end; gap: 10px; }
+
+    .toast-container { position: fixed; bottom: 22px; right: 22px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: #0f172a; color: #ffffff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25); border-left: 4px solid #3b82f6; max-width: 380px; }
+    .toast.success { border-left-color: #10b981; }
+    .toast.error { border-left-color: #ef4444; }
+    .toast.warning { border-left-color: #f59e0b; }
+
+    .print-sheet-mount { display: none; }
+    .ts-preview-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; padding: 16px; color: #000000; }
+    .ts-doc { font-family: "Times New Roman", Times, serif; color: #000000; background: #ffffff; width: 100%; min-width: 1020px; }
+    .ts-org { text-align: center; font-size: 13.5px; font-weight: 700; text-transform: uppercase; line-height: 1.4; }
+    .ts-title { text-align: center; font-size: 14px; font-weight: 700; text-transform: uppercase; line-height: 1.4; margin-top: 3px; }
+    .ts-period { text-align: center; font-size: 12.5px; font-weight: 700; font-style: italic; margin: 6px 0 12px; }
+    .ts-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: "Times New Roman", Times, serif; font-size: 11px; color: #000000; }
+    .ts-table th, .ts-table td { border: 1px solid #000000; padding: 5px 2px; text-align: center; vertical-align: middle; line-height: 1.35; background: #ffffff; color: #000000; }
+    .ts-table th { font-weight: 700; }
+    .ts-table tbody td { height: 28px; padding: 6px 3px; }
+    .ts-table td.ts-left { text-align: left; padding: 6px 8px; white-space: normal; word-break: break-word; }
+    .ts-table .ts-wknd { background-color: #d9d9d9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .ts-signature-right { display: flex; justify-content: flex-end; margin-top: 14px; page-break-inside: avoid; }
+    .ts-sig-box { width: 250px; text-align: center; font-family: "Times New Roman", Times, serif; color: #000000; }
+    .ts-sign-date { font-size: 12px; font-style: italic; margin-bottom: 4px; }
+    .ts-sign-role { font-size: 12.5px; font-weight: 700; text-transform: uppercase; margin-bottom: 54px; }
+    .ts-sign-name { font-size: 12.5px; font-weight: 700; font-style: normal; }
+    .ts-sign-note { font-size: 11.5px; font-style: italic; }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .summary-quad-grid { grid-template-columns: 1fr; }
+      .col-span-3, .col-span-4 { grid-column: span 6; }
+    }
+    @media (max-width: 680px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .person-charts-grid { grid-template-columns: 1fr; }
+      .col-span-3, .col-span-4, .col-span-6, .col-span-8 { grid-column: span 12; }
+      .container { padding: 0 12px 30px; }
+    }
+
+    @page { size: A4 landscape; margin: 7mm 8mm; }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; min-height: auto; }
+      #bgVideoWrap, #bgVideo, #bgVideoScrim, #seasonBackdrop, #seasonCanvas, #seasonLandscape, .season-panorama-card, .topbar, .container, .modal-backdrop, .toast-container, .no-print { display: none !important; }
+      .print-sheet-mount { display: block !important; width: 100%; }
+      .ts-doc { min-width: 0 !important; width: 100%; }
+      .ts-table { font-size: 9.2pt; }
+      .ts-table th { border: 1px solid #000000 !important; padding: 4pt 1.5pt; }
+      .ts-table tbody td { border: 1px solid #000000 !important; height: 22pt; padding: 4.5pt 2pt; }
+      .ts-table td.ts-left { padding: 4.5pt 5pt; }
+      .ts-org { font-size: 11.5pt; }
+      .ts-title { font-size: 12pt; }
+      .ts-period { font-size: 10.5pt; }
+    }
+  </style>
+</head>
+<body>
+  <div id="bgVideoWrap" class="no-print" aria-hidden="true">
+    <video id="bgVideo" autoplay loop playsinline preload="auto"></video>
+    <div id="bgVideoScrim"></div>
+  </div>
+  <div id="seasonBackdrop" class="no-print"><div class="season-orb season-orb-1"></div><div class="season-orb season-orb-2"></div></div>
+  <canvas id="seasonCanvas" class="no-print"></canvas>
+  <div id="seasonLandscape" class="no-print" aria-hidden="true"></div>
+
+  <!-- Top Bar -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ffffff;">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 1.8"></path>
+            <path d="M9.5 2h5"></path>
+            <path d="M19.5 4.5l1.5 1.5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Tăng ca</h1>
+          <div class="season-pill" id="seasonLiveBadge">✨ Giao diện theo mùa</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <select id="themeModeSelect" class="theme-select-top" onchange="onThemeModeChange(this.value)" title="Chọn video nền theo mùa hoặc dịp lễ Việt Nam">
+          <option value="auto">✨ Tự động (Mùa / Lễ VN)</option>
+          <option value="spring">🌸 Mùa Xuân</option>
+          <option value="summer">☀️ Mùa Hạ</option>
+          <option value="autumn">🍂 Mùa Thu</option>
+          <option value="winter">❄️ Mùa Đông</option>
+          <option value="newyear">🎆 Tết Dương Lịch (1/1)</option>
+          <option value="tet">🧧 Tết Nguyên Đán</option>
+          <option value="hungvuong">⛩️ Giỗ Tổ Hùng Vương (10/3 ÂL)</option>
+          <option value="april30">🇻🇳 Lễ 30/4 &amp; 1/5</option>
+          <option value="sep2">🇻🇳 Quốc Khánh 2/9</option>
+          <option value="midautumn">🏮 Tết Trung Thu (15/8 ÂL)</option>
+          <option value="women">💐 Phụ Nữ VN (20/10)</option>
+          <option value="teacher">📚 Nhà Giáo VN (20/11)</option>
+          <option value="christmas">🎄 Giáng Sinh</option>
+        </select>
+        <button type="button" id="btnToggleBgVideo" class="btn btn-light btn-sm hidden" onclick="toggleBgVideoPlay()" title="Tạm dừng / Phát video nền">⏸ Video</button>
+        <button type="button" id="btnToggleBgSound" class="btn btn-light btn-sm hidden" onclick="toggleBgVideoSound()" title="Bật / Tắt âm thanh video nền">🔊 Âm thanh</button>
+        <button id="btnOpenLogin" class="btn btn-light" onclick="openLoginModal()">🔑 Đăng nhập</button>
+        <div id="authStatusBadge" class="auth-badge hidden"><span id="authStatusText"></span></div>
+        <button id="btnOpenPerm" class="btn btn-purple hidden" onclick="openPermissionPanel()">🛡 Phân quyền</button>
+        <button id="btnChangeMyPwd" class="btn btn-light hidden" onclick="openMyPasswordModal()">🔒 Đổi MK</button>
+        <button id="btnLogout" class="btn btn-light hidden" onclick="logoutAuth()">🚪 Đăng xuất</button>
+        <button class="btn btn-light" onclick="openSyncModal()">☁ Dữ liệu / JSON</button>
+        <button class="btn btn-light" onclick="openTimesheetModal()">🗓 Mẫu In / Xuất</button>
+        <button class="btn btn-success" onclick="exportTimesheetXlsx()">📥 Xuất Excel (.xlsx)</button>
+        <button class="btn btn-light" onclick="printTimesheetPDF()">🖨 In PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="printSheetMount" class="print-sheet-mount"></div>
+
+  <main class="container">
+
+    <!-- Scenic Animated Panorama (Trees, Landmarks & People matching Season/Holiday) -->
+    <div id="seasonPanoramaCard" class="season-panorama-card no-print">
+      <div class="season-panorama-bar">
+        <span id="seasonSceneCaption" class="season-scene-chip">✨ Khung cảnh theo mùa &amp; lễ Việt Nam</span>
+        <button type="button" id="btnToggleScene" class="season-toggle-btn" onclick="togglePanoramaScene()">▾ Thu gọn cảnh</button>
+      </div>
+      <div id="seasonPanoramaSvg" style="width:100%; height:100%;"></div>
+    </div>
+
+    <!-- Registration Form -->
+    <section class="card no-print" id="entryFormCard">
+      <div class="card-header">
+        <div class="card-title"><span>📝 Đăng ký tăng ca</span></div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="day-badge" id="formWeekdayDisplay">Thứ ..., --/--/----</span>
+          <button type="button" class="btn btn-outline btn-xs" onclick="resetForm()">↺ Làm mới</button>
+          <button type="button" class="btn btn-outline btn-xs" id="btnToggleForm" onclick="toggleFormCard()">▾ Thu gọn</button>
+        </div>
+      </div>
+
+      <div class="card-body" id="entryFormBody">
+        <form id="otForm" onsubmit="handleCreateSubmit(event)">
+          <div class="form-grid">
+            <div class="field-group col-span-3">
+              <label for="fDate">Thứ, ngày tháng <span class="req">*</span></label>
+              <input type="date" id="fDate" class="form-control" required onchange="onDateInputChange()" />
+            </div>
+            <div class="field-group col-span-3">
+              <label for="fName">Họ và tên (Chọn từ danh sách) <span class="req">*</span></label>
+              <select id="fName" class="form-control" required onchange="onStaffSelectChange()"></select>
+            </div>
+            <div class="field-group col-span-3">
+              <label for="fPosition">Chức vụ</label>
+              <input type="text" id="fPosition" class="form-control" readonly placeholder="Chức vụ" />
+            </div>
+            <div class="field-group col-span-3">
+              <label for="fProject">Tên dự án <span class="req">*</span></label>
+              <input type="text" id="fProject" class="form-control" list="projectDatalist" placeholder="VD: Cống hộp qua đường QL1A" required />
+            </div>
+            <div class="field-group col-span-4">
+              <label for="fHours">Số giờ tăng ca (giờ) <span class="req">*</span></label>
+              <input type="number" id="fHours" class="form-control" value="3" step="0.5" min="0.5" max="24" required />
+            </div>
+            <div class="field-group col-span-8">
+              <label for="fTask">Nội dung công việc tăng ca <span class="req">*</span></label>
+              <input type="text" id="fTask" class="form-control" placeholder="Mô tả chi tiết hạng mục công việc thực hiện..." required />
+            </div>
+          </div>
+
+          <div class="quick-chips">
+            <span>Chọn nhanh số giờ:</span>
+            <button type="button" class="chip-btn" onclick="setQuickHours(1)">1 giờ</button>
+            <button type="button" class="chip-btn" onclick="setQuickHours(1.5)">1.5 giờ</button>
+            <button type="button" class="chip-btn" onclick="setQuickHours(2)">2 giờ</button>
+            <button type="button" class="chip-btn" onclick="setQuickHours(3)">3 giờ</button>
+            <button type="button" class="chip-btn" onclick="setQuickHours(4)">4 giờ</button>
+            <button type="button" class="chip-btn" onclick="setQuickHours(8)">8 giờ (Cả ngày)</button>
+          </div>
+
+          <div class="form-actions" style="justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary">➕ Gửi chấm tăng ca</button>
+          </div>
+        </form>
+        <datalist id="projectDatalist"></datalist>
+      </div>
+    </section>
+
+    <!-- Main Records Table -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span>📋 Danh sách</span>
+          <span class="day-badge" id="recordCountBadge">0 bản ghi</span>
+        </div>
+        <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="clearAllFilters()">Xoá bộ lọc</button>
+          <button class="btn btn-outline btn-sm hidden" id="btnLoadSample" onclick="loadSampleData()">Nạp dữ liệu mẫu</button>
+          <button class="btn btn-soft-red btn-sm hidden" id="btnClearAllData" onclick="clearAllData()">Xoá tất cả</button>
+        </div>
+      </div>
+
+      <div class="toolbar no-print">
+        <div class="filter-group">
+          <input type="text" id="filterSearch" class="filter-input" style="width: 240px;" placeholder="🔍 Tìm tên, chức vụ, dự án, nội dung..." oninput="renderAll()" />
+          <select id="filterYear" class="filter-input" onchange="onTopDateFilterChange()"><option value="">Tất cả các năm</option></select>
+          <select id="filterMonth" class="filter-input" onchange="onTopDateFilterChange()"><option value="">Tất cả các tháng</option></select>
+          <select id="filterWeek" class="filter-input" onchange="renderAll()"><option value="">Tất cả các tuần</option></select>
+          <select id="filterStatus" class="filter-input" onchange="renderAll()">
+            <option value="">Tất cả trạng thái</option>
+            <option value="pending">⏳ Đang chờ</option>
+            <option value="approved">✓ Phê duyệt</option>
+            <option value="rejected">✕ Không duyệt</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bulk-bar no-print" id="bulkBar">
+        <div>Đang chọn <strong id="selectedCountText">0</strong> phiếu tăng ca</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-success btn-sm" onclick="bulkSetStatus('approved')">✓ Phê duyệt đã chọn</button>
+          <button class="btn btn-outline btn-sm" onclick="bulkSetStatus('pending')">⏳ Đưa về Đang chờ</button>
+          <button class="btn btn-danger btn-sm" onclick="openBulkRejectModal()">✕ Không duyệt đã chọn</button>
+          <button class="btn btn-outline btn-sm" onclick="bulkDelete()">🗑 Xoá đã chọn</button>
+        </div>
+      </div>
+
+      <div class="table-wrap records-scroll-wrap" id="recordsTableWrap">
+        <table id="recordsTable">
+          <thead>
+            <tr>
+              <th class="col-check text-center hidden" id="thCheckCol" style="width:38px;"><input type="checkbox" id="selectAllChk" onchange="toggleSelectAll(this)" /></th>
+              <th class="text-center" style="width:48px;">STT</th>
+              <th class="sortable" onclick="sortBy('date')">Thứ, Ngày tháng ↕</th>
+              <th class="sortable" onclick="sortBy('fullName')">Họ và tên ↕</th>
+              <th class="sortable" onclick="sortBy('position')">Chức vụ ↕</th>
+              <th class="sortable" onclick="sortBy('projectName')">Tên dự án ↕</th>
+              <th>Nội dung công việc</th>
+              <th class="text-right sortable" onclick="sortBy('hours')">Thời gian (Giờ) ↕</th>
+              <th class="text-center sortable" onclick="sortBy('status')">Phê duyệt ↕</th>
+              <th class="actions-cell text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="otTableBody"></tbody>
+          <tfoot id="otTableFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- PER-PERSON INDIVIDUAL CHARTS SECTION (Theo Tuần / Tháng / Năm) -->
+    <section class="card no-print">
+      <div class="card-header">
+        <div class="card-title">
+          <span>✨ Biểu đồ Tăng ca Riêng của Mỗi Người</span>
+          <span class="day-badge" id="chartScopeLabel">Theo Tuần</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+          <div class="period-pills">
+            <button type="button" class="period-pill active" id="pBtnWeek" onclick="setPersonChartPeriod('week')">📅 Theo Tuần</button>
+            <button type="button" class="period-pill" id="pBtnMonth" onclick="setPersonChartPeriod('month')">🗓 Theo Tháng</button>
+            <button type="button" class="period-pill" id="pBtnYear" onclick="setPersonChartPeriod('year')">📆 Theo Năm</button>
+          </div>
+
+          <select id="chartMonthFilter" class="filter-input" onchange="renderPersonChartsSection()"></select>
+          <select id="chartYearFilter" class="filter-input hidden" onchange="renderPersonChartsSection()"></select>
+
+          <select id="chartPersonFilter" class="filter-input" onchange="renderPersonChartsSection()">
+            <option value="">Hiển thị tất cả nhân sự</option>
+          </select>
+
+          <select id="chartHoursScope" class="filter-input" onchange="renderPersonChartsSection()">
+            <option value="all">Tính tất cả giờ đã chấm</option>
+            <option value="valid">Không tính phiếu bị từ chối</option>
+            <option value="approved">Chỉ tính giờ đã phê duyệt</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-body" style="background:linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);">
+        <div id="personChartsGrid" class="person-charts-grid"></div>
+      </div>
+    </section>
+
+    <!-- MONTHLY SUMMARY MATRIX DIRECTLY ON MAIN UI (SAME AS PRINT / XLSX) -->
+    <section class="card no-print" id="monthlyMatrixSection">
+      <div class="card-header">
+        <div class="card-title">
+          <span>🗓 Bảng Tổng hợp Chấm công Tháng (Theo mẫu In &amp; Excel)</span>
+          <span class="day-badge" id="uiMatrixPeriodBadge">Tháng --/----</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+          <select id="uiTsMonth" class="filter-input" onchange="onUiMatrixCtrlChange()"></select>
+          <input id="uiTsYear" type="number" class="filter-input" style="width:82px;" min="2000" max="2099" onchange="onUiMatrixCtrlChange()" />
+          <select id="uiTsScope" class="filter-input" onchange="onUiMatrixCtrlChange()">
+            <option value="valid">Duyệt + Đang chờ</option>
+            <option value="approved">Chỉ Đã phê duyệt</option>
+            <option value="all">Tất cả phiếu</option>
+          </select>
+          <select id="uiTsWeekend" class="filter-input" onchange="onUiMatrixCtrlChange()">
+            <option value="last2_sat_sun">Nghỉ CN &amp; 2 Thứ 7 cuối tháng</option>
+            <option value="sun">Nghỉ Chủ Nhật (CN)</option>
+            <option value="sat_sun">Nghỉ Thứ 7 &amp; CN</option>
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openTimesheetModal()">⚙ Tuỳ chỉnh mẫu</button>
+          <button type="button" class="btn btn-success btn-sm" onclick="exportTimesheetXlsx()">📥 Xuất .xlsx</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="printTimesheetPDF()">🖨 In PDF</button>
+        </div>
+      </div>
+      <div class="ts-preview-wrap" id="uiTimesheetMatrixBox" style="border:none; border-radius:0;"></div>
+    </section>
+
+  </main>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header"><h3>🔑 Đăng nhập người phê duyệt</h3><button class="modal-close" onclick="closeModal('loginModal')">&times;</button></div>
+      <form onsubmit="handleLoginSubmit(event)">
+        <div class="modal-body">
+          <p style="font-size:12.5px; color:var(--text-secondary);">Chỉ tài khoản được cấp quyền Phê duyệt hoặc Quản trị mới đăng nhập được vào chức năng duyệt tăng ca.</p>
+          <div class="field-group"><label for="loginUsername">Tên đăng nhập</label><input type="text" id="loginUsername" class="form-control" required autocomplete="username" /></div>
+          <div class="field-group"><label for="loginPassword">Mật khẩu / Mã PIN</label><input type="password" id="loginPassword" class="form-control" required autocomplete="current-password" /></div>
+          <div id="loginErrorBox" class="hidden" style="background:var(--rejected-bg); color:var(--rejected); border:1px solid var(--rejected-border); padding:8px 10px; border-radius:7px; font-size:12.5px; font-weight:600;"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('loginModal')">Huỷ</button><button type="submit" class="btn btn-primary">Đăng nhập</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="permissionModal">
+    <div class="modal" style="max-width:860px;">
+      <div class="modal-header" style="background:var(--purple-bg);"><h3 style="color:var(--purple);">🛡 Phân quyền &amp; Danh sách Nhân sự</h3><button class="modal-close" onclick="closeModal('permissionModal')">&times;</button></div>
+      <div class="modal-body" id="permissionModalBody"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('permissionModal')">Đóng</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="myPwdModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header"><h3>🔒 Đổi mật khẩu tài khoản</h3><button class="modal-close" onclick="closeModal('myPwdModal')">&times;</button></div>
+      <form onsubmit="handleChangeMyPwd(event)">
+        <div class="modal-body">
+          <div class="field-group"><label for="oldPwdInput">Mật khẩu hiện tại</label><input type="password" id="oldPwdInput" class="form-control" required /></div>
+          <div class="field-group"><label for="newPwdInput">Mật khẩu mới (&ge; 4 ký tự)</label><input type="password" id="newPwdInput" class="form-control" minlength="4" required /></div>
+          <div class="field-group"><label for="confirmPwdInput">Nhập lại mật khẩu mới</label><input type="password" id="confirmPwdInput" class="form-control" minlength="4" required /></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('myPwdModal')">Huỷ</button><button type="submit" class="btn btn-primary">Cập nhật</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="approvalModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header"><h3 id="approvalModalTitle">✕ Xác nhận Không duyệt</h3><button class="modal-close" onclick="closeModal('approvalModal')">&times;</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="apprTargetId" /><input type="hidden" id="apprTargetStatus" /><input type="hidden" id="apprIsBulk" value="0" />
+        <div class="field-group"><label for="apprModalApprover">Người phê duyệt</label><input type="text" id="apprModalApprover" class="form-control" readonly /></div>
+        <div class="field-group"><label for="apprModalNote">Lý do / Ghi chú phê duyệt</label><textarea id="apprModalNote" class="form-control" rows="3"></textarea></div>
+        <div class="quick-chips" style="margin-top:0; padding-top:6px;">
+          <span>Gợi ý:</span>
+          <button type="button" class="chip-btn" onclick="setRejectReason('Chưa đăng ký kế hoạch tăng ca trước')">Chưa báo kế hoạch</button>
+          <button type="button" class="chip-btn" onclick="setRejectReason('Công việc thuộc định mức giờ hành chính')">Thuộc giờ hành chính</button>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('approvalModal')">Huỷ</button><button class="btn btn-danger" onclick="confirmApprovalAction()">Xác nhận</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-header"><h3>✏ Chỉnh sửa thông tin tăng ca</h3><button class="modal-close" onclick="closeModal('editModal')">&times;</button></div>
+      <form onsubmit="saveEditModal(event)">
+        <div class="modal-body">
+          <input type="hidden" id="eId" />
+          <div class="form-grid">
+            <div class="field-group col-span-6"><label for="eDate">Ngày tháng *</label><input type="date" id="eDate" class="form-control" required onchange="onEditDateChange()" /></div>
+            <div class="field-group col-span-6"><label>Thứ trong tuần</label><input type="text" id="eWeekday" class="form-control" readonly /></div>
+            <div class="field-group col-span-6"><label for="eName">Họ và tên *</label><select id="eName" class="form-control" required onchange="onEditStaffChange()"></select></div>
+            <div class="field-group col-span-6"><label for="ePosition">Chức vụ</label><input type="text" id="ePosition" class="form-control" readonly /></div>
+            <div class="field-group col-span-8"><label for="eProject">Tên dự án *</label><input type="text" id="eProject" class="form-control" required /></div>
+            <div class="field-group col-span-4"><label for="eHours">Số giờ tăng ca *</label><input type="number" id="eHours" class="form-control" step="0.5" min="0.5" max="24" required /></div>
+            <div class="field-group col-span-6 hidden" id="editApprovalGroup"><label for="eStatus">Trạng thái phê duyệt</label><select id="eStatus" class="form-control"><option value="pending">Đang chờ</option><option value="approved">Phê duyệt</option><option value="rejected">Không duyệt</option></select></div>
+            <div class="field-group col-span-12"><label for="eTask">Nội dung công việc *</label><textarea id="eTask" class="form-control" rows="2" required></textarea></div>
+            <div class="field-group col-span-12 hidden" id="editNoteGroup"><label for="eNote">Ghi chú phê duyệt</label><input type="text" id="eNote" class="form-control" /></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('editModal')">Huỷ</button><button type="submit" class="btn btn-primary">💾 Lưu thay đổi</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="timesheetModal">
+    <div class="modal" style="max-width:1180px;">
+      <div class="modal-header"><h3>🗓 Xem trước Mẫu Bảng chấm công Tháng (In PDF &amp; Xuất Excel .xlsx)</h3><button class="modal-close" onclick="closeModal('timesheetModal')">&times;</button></div>
+      <div class="modal-body" id="timesheetModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="exportExcelCSV()">📄 Xuất CSV chi tiết</button>
+        <button type="button" class="btn btn-success" onclick="exportTimesheetXlsx()">📥 Tải Excel (.xlsx)</button>
+        <button type="button" class="btn btn-primary" onclick="printTimesheetPDF()">🖨 In PDF (A4 Ngang)</button>
+        <button type="button" class="btn btn-outline" onclick="closeModal('timesheetModal')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="syncModal">
+    <div class="modal" style="max-width:660px;">
+      <div class="modal-header"><h3>☁ Chia sẻ dữ liệu &amp; Kết nối Online</h3><button class="modal-close" onclick="closeModal('syncModal')">&times;</button></div>
+      <div class="modal-body" id="syncModalBody"></div>
+      <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal('syncModal')">Đóng</button></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    const RECORDS_KEY = "CHAM_TANG_CA_OL_RECORDS_V4";
+    const USERS_KEY = "CHAM_TANG_CA_OL_USERS_V4";
+    const SESSION_KEY = "CHAM_TANG_CA_OL_SESSION_V4";
+    const WEBHOOK_KEY = "CHAM_TANG_CA_OL_WEBHOOK_V4";
+    const PRINT_CFG_KEY = "CHAM_TANG_CA_OL_PRINTCFG_V4";
+    const WEEKDAYS_VI = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    const WD_SHORT_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+    const PERSON_THEMES = [
+      { c1: "#60a5fa", c2: "#2563eb", area: "rgba(37,99,235,0.14)", line: "#1d4ed8" },
+      { c1: "#34d399", c2: "#059669", area: "rgba(5,150,105,0.14)", line: "#047857" },
+      { c1: "#a78bfa", c2: "#7c3aed", area: "rgba(124,58,237,0.14)", line: "#6d28d9" },
+      { c1: "#fbbf24", c2: "#d97706", area: "rgba(217,119,6,0.14)", line: "#b45309" },
+      { c1: "#22d3ee", c2: "#0891b2", area: "rgba(8,145,178,0.14)", line: "#0e7490" },
+      { c1: "#fb7185", c2: "#e11d48", area: "rgba(225,29,72,0.14)", line: "#be123c" }
+    ];
+
+    let records = [];
+    let authUsers = [];
+    let currentUser = null;
+    let selectedIds = new Set();
+    let sortState = { field: "date", asc: false };
+    let personChartPeriod = "week";
+    let webhookUrl = "";
+
+    function hashSecret(str) {
+      let h1 = 0x811c9dc5, h2 = 0x12345678, s = "CTK_OT_SALT_" + String(str || "");
+      for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 ^ c, 0x85ebca6b); }
+      return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function canApprove() { return !!(currentUser && currentUser.active && (currentUser.permRole === "admin" || currentUser.permRole === "approver")); }
+    function isAdmin() { return !!(currentUser && currentUser.active && currentUser.permRole === "admin"); }
+
+    function initDefaultUsers() {
+      authUsers = [
+        { id: "USR_ADMIN", username: "admin", passHash: hashSecret("123456"), fullName: "Quản trị viên (Admin)", position: "Ban Giám đốc / Quản trị", permRole: "admin", active: true },
+        { id: "USR_QL01", username: "quanly", passHash: hashSecret("123456"), fullName: "Trần Minh Tuấn", position: "Trưởng phòng / QLDA", permRole: "approver", active: true },
+        { id: "USR_NV01", username: "", passHash: "", fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", permRole: "staff", active: true },
+        { id: "USR_NV02", username: "", passHash: "", fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", permRole: "staff", active: true },
+        { id: "USR_NV03", username: "", passHash: "", fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", permRole: "staff", active: true },
+        { id: "USR_NV04", username: "", passHash: "", fullName: "Đỗ Quốc Bảo", position: "Kỹ sư hiện trường", permRole: "staff", active: true }
+      ];
+      saveUsers();
+    }
+
+    function loadUsers() {
+      try { const raw = localStorage.getItem(USERS_KEY); if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) { authUsers = p; return; } } } catch (e) {}
+      initDefaultUsers();
+    }
+    function saveUsers() { localStorage.setItem(USERS_KEY, JSON.stringify(authUsers)); }
+
+    function restoreSession() {
+      currentUser = null;
+      try { const uid = sessionStorage.getItem(SESSION_KEY); if (uid) { const f = authUsers.find((u) => u.id === uid && u.active && (u.permRole === "admin" || u.permRole === "approver")); if (f) currentUser = f; } } catch (e) {}
+      webhookUrl = localStorage.getItem(WEBHOOK_KEY) || "";
+    }
+
+    function openLoginModal() {
+      document.getElementById("loginUsername").value = ""; document.getElementById("loginPassword").value = "";
+      document.getElementById("loginErrorBox").classList.add("hidden"); openModal("loginModal");
+      setTimeout(() => document.getElementById("loginUsername").focus(), 60);
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const uname = document.getElementById("loginUsername").value.trim().toLowerCase(), pwd = document.getElementById("loginPassword").value, errBox = document.getElementById("loginErrorBox");
+      const user = authUsers.find((u) => (u.permRole === "admin" || u.permRole === "approver") && u.username.toLowerCase() === uname && u.passHash === hashSecret(pwd));
+      if (!user) { errBox.textContent = "Sai tên đăng nhập hoặc mật khẩu."; errBox.classList.remove("hidden"); return; }
+      if (!user.active) { errBox.textContent = "Tài khoản này đang bị tạm khoá."; errBox.classList.remove("hidden"); return; }
+      currentUser = user; try { sessionStorage.setItem(SESSION_KEY, user.id); } catch (ex) {}
+      closeModal("loginModal"); selectedIds.clear(); syncAuthUI(); renderAll(); showToast(`Đăng nhập thành công: ${user.fullName}`, "success");
+    }
+
+    function logoutAuth() {
+      currentUser = null; selectedIds.clear(); try { sessionStorage.removeItem(SESSION_KEY); } catch (ex) {}
+      document.getElementById("permissionModalBody").innerHTML = ""; closeModal("permissionModal"); closeModal("myPwdModal");
+      syncAuthUI(); renderAll(); showToast("Đã đăng xuất về chế độ Nhân viên.", "info");
+    }
+
+    function syncAuthUI() {
+      const loggedIn = canApprove(), admin = isAdmin();
+      document.getElementById("btnOpenLogin").classList.toggle("hidden", loggedIn);
+      document.getElementById("authStatusBadge").classList.toggle("hidden", !loggedIn);
+      document.getElementById("authStatusBadge").classList.toggle("admin", admin);
+      document.getElementById("btnOpenPerm").classList.toggle("hidden", !admin);
+      document.getElementById("btnChangeMyPwd").classList.toggle("hidden", !loggedIn);
+      document.getElementById("btnLogout").classList.toggle("hidden", !loggedIn);
+      document.getElementById("thCheckCol").classList.toggle("hidden", !loggedIn);
+      document.getElementById("btnLoadSample").classList.toggle("hidden", !admin);
+      document.getElementById("btnClearAllData").classList.toggle("hidden", !admin);
+      if (loggedIn) document.getElementById("authStatusText").textContent = `✓ ${currentUser.fullName} • ${admin ? "Quản trị (Admin)" : "Người phê duyệt"}`;
+      else document.getElementById("authStatusText").textContent = "";
+    }
+
+    // =========================================================================
+    // PERMISSION MANAGEMENT (ADMIN ONLY)
+    // =========================================================================
+    function openPermissionPanel() { if (!isAdmin()) { showToast("Bạn không có quyền truy cập mục Phân quyền!", "error"); return; } renderPermissionPanel(); openModal("permissionModal"); }
+    function toggleNewUserAuthFields() {
+      const needAuth = document.getElementById("newURole").value !== "staff";
+      document.getElementById("newUCredGroup1").style.display = needAuth ? "flex" : "none";
+      document.getElementById("newUCredGroup2").style.display = needAuth ? "flex" : "none";
+      document.getElementById("newUUsername").required = needAuth; document.getElementById("newUPassword").required = needAuth;
+    }
+
+    function renderPermissionPanel() {
+      if (!isAdmin()) { document.getElementById("permissionModalBody").innerHTML = ""; return; }
+      const rowsHtml = authUsers.map((u) => {
+        const isSelf = currentUser && u.id === currentUser.id;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.fullName)}</strong><span class="meta-sub">${escapeHtml(u.position)}</span></td>
+            <td>${u.permRole === "staff" ? `<span style="color:var(--text-muted); font-size:12px;">(Chỉ chọn tên chấm)</span>` : `<code>${escapeHtml(u.username)}</code>`}</td>
+            <td>
+              <select class="form-control" style="padding:4px 8px; font-size:12.5px;" onchange="changeUserRole('${u.id}', this.value)" ${isSelf ? "disabled" : ""}>
+                <option value="staff" ${u.permRole === "staff" ? "selected" : ""}>Nhân viên (Chỉ chấm tăng ca)</option>
+                <option value="approver" ${u.permRole === "approver" ? "selected" : ""}>Người phê duyệt</option>
+                <option value="admin" ${u.permRole === "admin" ? "selected" : ""}>Quản trị (Admin)</option>
+              </select>
+            </td>
+            <td class="text-center">${u.active ? `<span class="status-badge status-approved">Hoạt động</span>` : `<span class="status-badge status-rejected">Đã khoá</span>`}</td>
+            <td class="text-center" style="white-space:nowrap;">
+              <button class="btn btn-outline btn-xs" onclick="editUserPosition('${u.id}')">✏ Chức vụ</button>
+              ${u.permRole !== "staff" ? `<button class="btn btn-outline btn-xs" onclick="resetUserPassword('${u.id}')">🔑 MK</button>` : ""}
+              <button class="btn btn-outline btn-xs" onclick="toggleUserActive('${u.id}')" ${isSelf ? "disabled" : ""}>${u.active ? "Khoá" : "Mở"}</button>
+              <button class="btn btn-soft-red btn-xs" onclick="deleteAuthUser('${u.id}')" ${isSelf ? "disabled" : ""}>Xoá</button>
+            </td>
+          </tr>`;
+      }).join("");
+
+      document.getElementById("permissionModalBody").innerHTML = `
+        <div style="background:var(--purple-bg); border:1px solid var(--purple-border); padding:10px 12px; border-radius:8px; font-size:12.5px; color:#4c1d95;">
+          Nhân sự đang hoạt động ở đây sẽ đồng bộ vào ô tích chọn <strong>Họ và tên</strong> ngoài form chấm tăng ca và tự nhảy đúng <strong>Chức vụ</strong>.
+        </div>
+        <form onsubmit="addAuthUser(event)" style="border:1px solid var(--border-light); padding:14px; border-radius:8px; background:var(--bg-subtle);">
+          <strong style="display:block; margin-bottom:10px; font-size:13.5px;">➕ Thêm nhân sự / Cấp quyền phê duyệt</strong>
+          <div class="form-grid" style="gap:10px;">
+            <div class="field-group col-span-4"><label for="newUFullName">Họ và tên *</label><input type="text" id="newUFullName" class="form-control" required /></div>
+            <div class="field-group col-span-4"><label for="newUPosition">Chức vụ *</label><input type="text" id="newUPosition" class="form-control" required /></div>
+            <div class="field-group col-span-4"><label for="newURole">Phân quyền</label><select id="newURole" class="form-control" onchange="toggleNewUserAuthFields()"><option value="staff">Nhân viên</option><option value="approver">Người phê duyệt</option><option value="admin">Quản trị (Admin)</option></select></div>
+            <div class="field-group col-span-4" id="newUCredGroup1" style="display:none;"><label for="newUUsername">Tên đăng nhập *</label><input type="text" id="newUUsername" class="form-control" /></div>
+            <div class="field-group col-span-4" id="newUCredGroup2" style="display:none;"><label for="newUPassword">Mật khẩu *</label><input type="password" id="newUPassword" class="form-control" minlength="4" /></div>
+            <div class="field-group col-span-4" style="justify-content:flex-end;"><button type="submit" class="btn btn-purple" style="margin-top:18px;">➕ Lưu nhân sự</button></div>
+          </div>
+        </form>
+        <div class="table-wrap" style="border:1px solid var(--border-light); border-radius:8px;">
+          <table><thead><tr><th>Họ tên / Chức vụ</th><th>Tài khoản</th><th>Vai trò</th><th class="text-center">Trạng thái</th><th class="text-center">Thao tác</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+        </div>`;
+    }
+
+    function getDeptHeadName() {
+      const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().trim();
+      const isExact = (u) => u && norm(u.position) === "truong phong";
+      const isHead = (u) => { const p = norm(u && u.position); return p.includes("truong phong") && !p.includes("pho truong phong"); };
+      const u = authUsers.find((x) => x.active !== false && isExact(x))
+             || authUsers.find((x) => x.active !== false && isHead(x))
+             || authUsers.find((x) => isExact(x) || isHead(x))
+             || authUsers.find((x) => x.active !== false && x.permRole === "approver");
+      return (u && u.fullName && u.fullName.trim()) ? u.fullName.trim() : "(Ký, ghi rõ họ tên)";
+    }
+    function addAuthUser(e) {
+      e.preventDefault(); if (!isAdmin()) return;
+      const fullName = document.getElementById("newUFullName").value.trim(), position = document.getElementById("newUPosition").value.trim(),
+            permRole = document.getElementById("newURole").value, username = document.getElementById("newUUsername").value.trim(), pwd = document.getElementById("newUPassword").value;
+      if (permRole !== "staff" && authUsers.some((u) => u.username && u.username.toLowerCase() === username.toLowerCase())) { showToast("Tên đăng nhập đã tồn tại!", "error"); return; }
+      authUsers.push({ id: "USR_" + Date.now().toString(36), username: permRole === "staff" ? "" : username, passHash: permRole === "staff" ? "" : hashSecret(pwd), fullName, position, permRole, active: true });
+      saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); showToast(`Đã thêm ${fullName}.`, "success");
+    }
+    function editUserPosition(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Chức vụ mới cho ${u.fullName}:`, u.position); if (p && p.trim()) { u.position = p.trim(); saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
+    function changeUserRole(uid, nr) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; if (nr !== "staff" && !u.username) { const un = prompt(`Tên đăng nhập cho ${u.fullName}:`); if (!un || !un.trim()) { renderPermissionPanel(); return; } u.username = un.trim(); u.passHash = hashSecret(prompt("Mật khẩu (mặc định 123456):", "123456") || "123456"); } u.permRole = nr; saveUsers(); renderPermissionPanel(); updatePrintSubtitle(); }
+    function toggleUserActive(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u || u.id === currentUser.id) return; u.active = !u.active; saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); }
+    function resetUserPassword(uid) { if (!isAdmin()) return; const u = authUsers.find((x) => x.id === uid); if (!u) return; const p = prompt(`Mật khẩu mới cho ${u.fullName}:`); if (p && p.length >= 4) { u.passHash = hashSecret(p); saveUsers(); showToast("Đã đặt lại mật khẩu.", "success"); } }
+    function deleteAuthUser(uid) { if (!isAdmin() || uid === currentUser.id) return; if (confirm("Xoá nhân sự khỏi danh sách?")) { authUsers = authUsers.filter((x) => x.id !== uid); saveUsers(); renderPermissionPanel(); populateStaffSelectors(); updatePrintSubtitle(); } }
+    function openMyPasswordModal() { if (canApprove()) openModal("myPwdModal"); }
+    function handleChangeMyPwd(e) { e.preventDefault(); if (!canApprove()) return; const o = document.getElementById("oldPwdInput").value, n = document.getElementById("newPwdInput").value, c = document.getElementById("confirmPwdInput").value; if (hashSecret(o) !== currentUser.passHash || n !== c) { showToast("Mật khẩu không khớp!", "error"); return; } currentUser.passHash = hashSecret(n); const i = authUsers.findIndex((u) => u.id === currentUser.id); if (i >= 0) authUsers[i].passHash = currentUser.passHash; saveUsers(); closeModal("myPwdModal"); showToast("Đã đổi mật khẩu.", "success"); }
+
+    // =========================================================================
+    // DATA, DATES & FORM
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => { initThemeEngine(); loadUsers(); restoreSession(); loadRecords(); initFormDefaults(); syncAuthUI(); renderAll(); });
+    function getTodayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+    function initFormDefaults() {
+      const f = document.getElementById("fDate"); if (!f.value) f.value = getTodayISO();
+      onDateInputChange(); populateStaffSelectors(); initUiMatrixControls();
+    }
+
+    function populateStaffSelectors() {
+      const active = authUsers.filter((u) => u.active);
+      const opts = `<option value="">-- Chọn Họ và tên --</option>` + active.map((u) => `<option value="${escapeHtml(u.fullName)}">${escapeHtml(u.fullName)}</option>`).join("");
+      const fN = document.getElementById("fName"), cur = fN.value; fN.innerHTML = opts;
+      if (active.some((u) => u.fullName === cur)) fN.value = cur;
+      onStaffSelectChange();
+      document.getElementById("eName").innerHTML = opts;
+    }
+    function onStaffSelectChange() { const f = authUsers.find((u) => u.fullName === document.getElementById("fName").value); document.getElementById("fPosition").value = f ? f.position : ""; }
+    function onEditStaffChange() { const f = authUsers.find((u) => u.fullName === document.getElementById("eName").value); document.getElementById("ePosition").value = f ? f.position : ""; }
+
+    function loadRecords() {
+      try { const raw = localStorage.getItem(RECORDS_KEY); if (raw) { const p = JSON.parse(raw); if (Array.isArray(p)) { records = p; return; } } } catch (e) {}
+      loadSampleData(true);
+    }
+    function saveRecords() { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); }
+
+    function loadSampleData(silent = false) {
+      if (!silent && !isAdmin()) return;
+      if (!silent && records.length && !confirm("Thay thế dữ liệu hiện tại bằng dữ liệu mẫu?")) return;
+      const off = (dlt) => { const d = new Date(); d.setDate(d.getDate() + dlt); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+      const d0 = off(0), d1 = off(-1), d4 = off(-4), d7 = off(-7), d14 = off(-14), d40 = off(-40), d365 = off(-365);
+
+      records = [
+        { id: genId(), date: d0, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Hoàn thiện bản vẽ bố trí thép tường cánh cống.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "Đạt yêu cầu.", approvedAt: getWeekdayInfo(d0).formattedDate + " 21:00" },
+        { id: genId(), date: d0, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cống hộp qua đường QL1A", taskContent: "Bóc tách khối lượng bê tông thân cống.", hours: 2.5, status: "pending", approver: "", approvalNote: "", approvedAt: "" },
+        { id: genId(), date: d1, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Trụ cầu T1-T4", taskContent: "Chạy mô hình nội lực mố trụ cầu.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d1).formattedDate + " 22:00" },
+        { id: genId(), date: d4, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Trụ cầu T1-T4", taskContent: "Cập nhật mặt cắt ngang trụ cầu.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 21:30" },
+        { id: genId(), date: d4, fullName: "Đỗ Quốc Bảo", position: "Kỹ sư hiện trường", projectName: "Hạ tầng KCN", taskContent: "Kiểm tra nghiệm thu hố ga đoạn 1.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d4).formattedDate + " 20:45" },
+        { id: genId(), date: d7, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Hạ tầng KCN", taskContent: "Đối chiếu định mức dự toán tuyến nhánh.", hours: 3.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:15" },
+        { id: genId(), date: d7, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Cống hộp qua đường QL1A", taskContent: "Kiểm toán ổn định lật tường cánh.", hours: 3.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d7).formattedDate + " 21:00" },
+        { id: genId(), date: d14, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cống hộp qua đường QL1A", taskContent: "Triển khai bản vẽ chi tiết bản đáy.", hours: 4.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d14).formattedDate + " 21:00" },
+        { id: genId(), date: d40, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Cầu Vượt Nút Giao A", taskContent: "Vẽ phối cảnh nút giao & mặt bằng.", hours: 5.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
+        { id: genId(), date: d40, fullName: "Lê Thị Thu Hà", position: "Chuyên viên QS / Dự toán", projectName: "Cầu Vượt Nút Giao A", taskContent: "Lập tổng dự toán giai đoạn TKKT.", hours: 4.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d40).formattedDate + " 21:00" },
+        { id: genId(), date: d365, fullName: "Nguyễn Văn An", position: "Kỹ sư thiết kế", projectName: "Quy hoạch tuyến QL1", taskContent: "Tổng hợp hồ sơ hoàn công năm trước.", hours: 6.0, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" },
+        { id: genId(), date: d365, fullName: "Phạm Hoàng Nam", position: "Kỹ sư kết cấu", projectName: "Quy hoạch tuyến QL1", taskContent: "Thẩm tra kết cấu cống thoát nước.", hours: 5.5, status: "approved", approver: "Trần Minh Tuấn", approvalNote: "", approvedAt: getWeekdayInfo(d365).formattedDate + " 20:00" }
+      ];
+      saveRecords();
+      if (!silent) { renderAll(); showToast("Đã nạp dữ liệu mẫu.", "success"); }
+    }
+
+    function genId() { return "OT_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
+    function parseISODate(isoStr) { if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return null; const [y, m, d] = isoStr.split("-").map(Number); return new Date(y, m - 1, d); }
+    function getWeekdayInfo(isoStr) { const dt = parseISODate(isoStr); if (!dt) return { name: "---", isWeekend: false, formattedDate: "--/--/----" }; const [y, m, d] = isoStr.split("-"); return { name: WEEKDAYS_VI[dt.getDay()], isWeekend: dt.getDay() === 0 || dt.getDay() === 6, formattedDate: `${d}/${m}/${y}` }; }
+
+    function getWeekInfo(isoStr) {
+      const dt = parseISODate(isoStr); if (!dt) return { key: "", label: "---", shortLabel: "---", range: "", sortKey: "" };
+      const day = dt.getDay(), diff = day === 0 ? -6 : 1 - day;
+      const mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diff), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6), thu = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 3);
+      const wy = thu.getFullYear(), wn = Math.ceil((((Date.UTC(wy, thu.getMonth(), thu.getDate()) - Date.UTC(wy, 0, 1)) / 86400000) + 1) / 7);
+      const f = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, fI = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return { key: `${wy}-W${String(wn).padStart(2, "0")}`, label: `Tuần ${String(wn).padStart(2, "0")}/${wy}`, shortLabel: `T${String(wn).padStart(2, "0")}`, range: `${f(mon)}–${f(sun)}`, sortKey: fI(mon) };
+    }
+
+    function formatHours(h) { return Number(h || 0).toFixed(1); }
+    function getNowTimeStamp() { const n = new Date(); return `${String(n.getDate()).padStart(2, "0")}/${String(n.getMonth() + 1).padStart(2, "0")}/${n.getFullYear()} ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; }
+
+    function toggleFormCard() { const b = document.getElementById("entryFormBody"), btn = document.getElementById("btnToggleForm"); const h = b.style.display !== "none"; b.style.display = h ? "none" : "block"; btn.textContent = h ? "▸ Mở rộng" : "▾ Thu gọn"; }
+    function onDateInputChange() { const info = getWeekdayInfo(document.getElementById("fDate").value), badge = document.getElementById("formWeekdayDisplay"); badge.textContent = `${info.name}, ${info.formattedDate}`; badge.className = info.isWeekend ? "day-badge weekend" : "day-badge"; }
+    function setQuickHours(h) { document.getElementById("fHours").value = h; }
+    function resetForm() { document.getElementById("otForm").reset(); document.getElementById("fDate").value = getTodayISO(); document.getElementById("fHours").value = "3"; document.getElementById("fPosition").value = ""; onDateInputChange(); }
+
+    function handleCreateSubmit(e) {
+      e.preventDefault();
+      const date = document.getElementById("fDate").value, fullName = document.getElementById("fName").value.trim(), position = document.getElementById("fPosition").value.trim(),
+            projectName = document.getElementById("fProject").value.trim(), hours = Number(document.getElementById("fHours").value) || 0, taskContent = document.getElementById("fTask").value.trim();
+      if (!date || !fullName || !position || !projectName || !taskContent || hours <= 0) { showToast("Chọn Họ tên và nhập đủ thông tin!", "error"); return; }
+      records.unshift({ id: genId(), date, fullName, position, projectName, taskContent, hours: Math.round(hours * 100) / 100, status: "pending", approver: "", approvalNote: "", approvedAt: "" });
+      saveRecords(); renderAll(); document.getElementById("fTask").value = ""; showToast(`Đã gửi chấm tăng ca cho ${fullName} (${formatHours(hours)} giờ).`, "success");
+    }
+
+    function onRowApprovalSelectChange(id, newStatus) {
+      if (!canApprove()) { showToast("Chỉ người được phân quyền mới chỉnh sửa được!", "error"); renderAll(); return; }
+      const rec = records.find((r) => r.id === id); if (!rec) return;
+      if (newStatus === "rejected") { renderAll(); openRejectModal(id); return; }
+      rec.status = newStatus;
+      if (newStatus === "pending") { rec.approver = ""; rec.approvalNote = ""; rec.approvedAt = ""; }
+      else { rec.approver = currentUser.fullName; rec.approvedAt = getNowTimeStamp(); }
+      saveRecords(); renderAll(); showToast(newStatus === "approved" ? `Đã PHÊ DUYỆT cho ${rec.fullName}.` : `Đã đưa về Đang chờ.`, "success");
+    }
+
+    function openRejectModal(id, st = "rejected") {
+      if (!canApprove()) return;
+      const rec = records.find((r) => r.id === id);
+      document.getElementById("apprTargetId").value = id; document.getElementById("apprTargetStatus").value = st; document.getElementById("apprIsBulk").value = "0";
+      document.getElementById("approvalModalTitle").textContent = st === "rejected" ? "✕ Không duyệt & Ghi chú" : "💬 Ghi chú duyệt";
+      document.getElementById("apprModalApprover").value = currentUser.fullName; document.getElementById("apprModalNote").value = rec ? rec.approvalNote || "" : "";
+      openModal("approvalModal");
+    }
+
+    function getVisibleSelectedIds() { const v = new Set(getFilteredRecords().map((r) => r.id)); return new Set([...selectedIds].filter((id) => v.has(id))); }
+    function openBulkRejectModal() {
+      if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size) return;
+      document.getElementById("apprIsBulk").value = "1"; document.getElementById("apprTargetStatus").value = "rejected";
+      document.getElementById("approvalModalTitle").textContent = `✕ Không duyệt ${t.size} phiếu`;
+      document.getElementById("apprModalApprover").value = currentUser.fullName; document.getElementById("apprModalNote").value = "";
+      openModal("approvalModal");
+    }
+    function setRejectReason(txt) { document.getElementById("apprModalNote").value = txt; }
+    function confirmApprovalAction() {
+      if (!canApprove()) return;
+      const bulk = document.getElementById("apprIsBulk").value === "1", st = document.getElementById("apprTargetStatus").value, app = currentUser.fullName, note = document.getElementById("apprModalNote").value.trim(), ts = getNowTimeStamp();
+      if (bulk) { const t = getVisibleSelectedIds(); records.forEach((r) => { if (t.has(r.id)) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; } }); t.forEach((id) => selectedIds.delete(id)); }
+      else { const r = records.find((x) => x.id === document.getElementById("apprTargetId").value); if (r) { r.status = st; r.approver = app; r.approvalNote = note; r.approvedAt = ts; } }
+      closeModal("approvalModal"); saveRecords(); renderAll();
+    }
+    function bulkSetStatus(st) {
+      if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size) return; const ts = getNowTimeStamp();
+      records.forEach((r) => { if (t.has(r.id)) { r.status = st; if (st === "pending") { r.approver = ""; r.approvalNote = ""; r.approvedAt = ""; } else { r.approver = currentUser.fullName; r.approvedAt = ts; } } });
+      t.forEach((id) => selectedIds.delete(id)); saveRecords(); renderAll();
+    }
+    function deleteRecord(id) {
+      const r = records.find((x) => x.id === id); if (!r) return;
+      if (!canApprove() && r.status !== "pending") { showToast("Phiếu đã duyệt, nhân viên không thể xoá!", "error"); return; }
+      if (!confirm(`Xoá phiếu của ${r.fullName}?`)) return;
+      records = records.filter((x) => x.id !== id); selectedIds.delete(id); saveRecords(); renderAll();
+    }
+    function bulkDelete() { if (!canApprove()) return; const t = getVisibleSelectedIds(); if (!t.size || !confirm(`Xoá ${t.size} phiếu?`)) return; records = records.filter((r) => !t.has(r.id)); t.forEach((id) => selectedIds.delete(id)); saveRecords(); renderAll(); }
+    function clearAllData() { if (!isAdmin() || !records.length || !confirm("Xoá toàn bộ dữ liệu?")) return; records = []; selectedIds.clear(); saveRecords(); renderAll(); }
+
+    function openEditModal(id) {
+      const rec = records.find((r) => r.id === id); if (!rec) return;
+      const auth = canApprove(); if (!auth && rec.status !== "pending") { showToast("Phiếu đã duyệt, không thể sửa!", "warning"); return; }
+      populateStaffSelectors(); document.getElementById("eId").value = rec.id; document.getElementById("eDate").value = rec.date;
+      const eN = document.getElementById("eName"); if (![...eN.options].some((o) => o.value === rec.fullName)) eN.add(new Option(rec.fullName, rec.fullName));
+      eN.value = rec.fullName; document.getElementById("ePosition").value = rec.position; document.getElementById("eProject").value = rec.projectName;
+      document.getElementById("eHours").value = rec.hours; document.getElementById("eTask").value = rec.taskContent;
+      document.getElementById("editApprovalGroup").classList.toggle("hidden", !auth); document.getElementById("editNoteGroup").classList.toggle("hidden", !auth);
+      if (auth) { document.getElementById("eStatus").value = rec.status; document.getElementById("eNote").value = rec.approvalNote || ""; }
+      onEditDateChange(); openModal("editModal");
+    }
+    function onEditDateChange() { const info = getWeekdayInfo(document.getElementById("eDate").value); document.getElementById("eWeekday").value = `${info.name}, ${info.formattedDate}`; }
+    function saveEditModal(e) {
+      e.preventDefault(); const rec = records.find((r) => r.id === document.getElementById("eId").value); if (!rec) return;
+      const auth = canApprove(); if (!auth && rec.status !== "pending") return;
+      const hrs = Number(document.getElementById("eHours").value) || 0; if (hrs <= 0) return;
+      rec.date = document.getElementById("eDate").value; rec.fullName = document.getElementById("eName").value.trim(); rec.position = document.getElementById("ePosition").value.trim();
+      rec.projectName = document.getElementById("eProject").value.trim(); rec.hours = Math.round(hrs * 100) / 100; rec.taskContent = document.getElementById("eTask").value.trim();
+      if (auth) {
+        const ns = document.getElementById("eStatus").value;
+        if (ns !== rec.status) { rec.status = ns; if (ns === "pending") { rec.approver = ""; rec.approvedAt = ""; } else { rec.approver = currentUser.fullName; rec.approvedAt = getNowTimeStamp(); } }
+        rec.approvalNote = document.getElementById("eNote").value.trim();
+      }
+      saveRecords(); closeModal("editModal"); renderAll(); showToast("Đã lưu thay đổi.", "success");
+    }
+
+    function getFilteredRecords() {
+      const q = document.getElementById("filterSearch").value.trim().toLowerCase(), y = document.getElementById("filterYear").value,
+            m = document.getElementById("filterMonth").value, w = document.getElementById("filterWeek").value, st = document.getElementById("filterStatus").value;
+      const f = records.filter((r) => (!y || r.date.startsWith(y)) && (!m || r.date.startsWith(m)) && (!w || getWeekInfo(r.date).key === w) && (!st || r.status === st) && (!q || `${r.fullName} ${r.position} ${r.projectName} ${r.taskContent} ${r.approvalNote || ""}`.toLowerCase().includes(q)));
+      f.sort((a, b) => { let va = a[sortState.field], vb = b[sortState.field]; if (sortState.field === "hours") { va = Number(va) || 0; vb = Number(vb) || 0; } else { va = String(va || "").toLowerCase(); vb = String(vb || "").toLowerCase(); } return va < vb ? (sortState.asc ? -1 : 1) : va > vb ? (sortState.asc ? 1 : -1) : 0; });
+      return f;
+    }
+    function sortBy(field) { if (sortState.field === field) sortState.asc = !sortState.asc; else { sortState.field = field; sortState.asc = field !== "date"; } renderAll(); }
+    function clearAllFilters() { document.getElementById("filterSearch").value = ""; document.getElementById("filterYear").value = ""; document.getElementById("filterMonth").value = ""; document.getElementById("filterWeek").value = ""; document.getElementById("filterStatus").value = ""; renderAll(); }
+    function toggleSelectAll(chk) { if (!canApprove()) return; const v = getFilteredRecords(); if (chk.checked) v.forEach((r) => selectedIds.add(r.id)); else v.forEach((r) => selectedIds.delete(r.id)); renderTableAndBulkBar(v); }
+    function toggleRowSelect(id, ch) { if (ch) selectedIds.add(id); else selectedIds.delete(id); updateBulkBar(getFilteredRecords()); }
+    function updateBulkBar(v) { if (!canApprove()) { document.getElementById("bulkBar").classList.remove("active"); return; } const c = v.filter((r) => selectedIds.has(r.id)).length; document.getElementById("selectedCountText").textContent = c; document.getElementById("bulkBar").classList.toggle("active", c > 0); document.getElementById("selectAllChk").checked = v.length > 0 && c === v.length; }
+
+    function renderAll() {
+      populateFilterAndDatalistOptions();
+      const filtered = getFilteredRecords();
+      document.getElementById("recordCountBadge").textContent = `${filtered.length} bản ghi`;
+      renderTableAndBulkBar(filtered);
+      renderPersonChartsSection();
+      updatePrintSubtitle();
+    }
+
+    function populateFilterAndDatalistOptions() {
+      const ySel = document.getElementById("filterYear"), mSel = document.getElementById("filterMonth"), wSel = document.getElementById("filterWeek");
+      const cY = ySel.value, cM = mSel.value, cW = wSel.value;
+      const years = [...new Set(records.map((r) => r.date.slice(0, 4)).filter(Boolean))].sort().reverse();
+      ySel.innerHTML = `<option value="">Tất cả năm</option>` + years.map((y) => `<option value="${y}">Năm ${y}</option>`).join("");
+      ySel.value = years.includes(cY) ? cY : "";
+
+      const months = [...new Set(records.map((r) => r.date.slice(0, 7)).filter(Boolean))].sort().reverse();
+      mSel.innerHTML = `<option value="">Tất cả tháng</option>` + months.map((m) => `<option value="${m}">Tháng ${m.split("-")[1]}/${m.split("-")[0]}</option>`).join("");
+      mSel.value = months.includes(cM) ? cM : "";
+
+      const wMap = new Map();
+      records.forEach((r) => { const w = getWeekInfo(r.date); if (w.key && !wMap.has(w.key)) wMap.set(w.key, w); });
+      const weeks = [...wMap.values()].sort((a, b) => (a.sortKey < b.sortKey ? 1 : -1));
+      wSel.innerHTML = `<option value="">Tất cả tuần</option>` + weeks.map((w) => `<option value="${w.key}">${w.label} (${w.range})</option>`).join("");
+      wSel.value = weeks.some((w) => w.key === cW) ? cW : "";
+
+      const cp = document.getElementById("chartPersonFilter"), cCur = cp.value;
+      const people = [...new Set(records.map((r) => r.fullName).filter(Boolean))].sort();
+      cp.innerHTML = `<option value="">Hiển thị tất cả (${people.length} người)</option>` + people.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      cp.value = people.includes(cCur) ? cCur : "";
+
+      const projects = [...new Set(records.map((r) => r.projectName).filter(Boolean))].sort();
+      document.getElementById("projectDatalist").innerHTML = projects.map((p) => `<option value="${escapeHtml(p)}"></option>`).join("");
+    }
+
+    function renderTableAndBulkBar(list) {
+      const tbody = document.getElementById("otTableBody"), tfoot = document.getElementById("otTableFoot"), auth = canApprove(), span = auth ? 10 : 9;
+      if (!list.length) { tbody.innerHTML = `<tr><td colspan="${span}" class="empty-state">Không có dữ liệu phù hợp.</td></tr>`; tfoot.innerHTML = ""; updateBulkBar(list); return; }
+      let sumH = 0;
+      tbody.innerHTML = list.map((r, i) => {
+        const d = getWeekdayInfo(r.date), h = Number(r.hours) || 0; sumH += h;
+        const appHtml = auth
+          ? `<div style="display:flex; align-items:center; justify-content:center; gap:4px;"><select class="approval-select ${r.status === "approved" ? "st-approved" : r.status === "rejected" ? "st-rejected" : "st-pending"} no-print" onchange="onRowApprovalSelectChange('${r.id}', this.value)"><option value="pending" ${r.status === "pending" ? "selected" : ""}>⏳ Đang chờ</option><option value="approved" ${r.status === "approved" ? "selected" : ""}>✓ Phê duyệt</option><option value="rejected" ${r.status === "rejected" ? "selected" : ""}>✕ Không duyệt</option></select><button type="button" class="btn btn-outline btn-xs no-print" onclick="openRejectModal('${r.id}', '${r.status}')">💬</button></div><span class="print-only">${r.status === "approved" ? "Phê duyệt" : r.status === "rejected" ? "Không duyệt" : "Đang chờ"}</span>`
+          : (r.status === "approved" ? `<span class="status-badge status-approved">✓ Phê duyệt</span>` : r.status === "rejected" ? `<span class="status-badge status-rejected">✕ Không duyệt</span>` : `<span class="status-badge status-pending">⏳ Đang chờ</span>`);
+        const meta = (r.approver ? `<span class="meta-sub">${escapeHtml(r.approver)}</span>` : "") + (r.approvalNote ? `<span class="meta-sub" style="color:${r.status === "rejected" ? "var(--rejected)" : "var(--text-secondary)"};"><em>"${escapeHtml(r.approvalNote)}"</em></span>` : "");
+        const actHtml = (auth || r.status === "pending") ? `<button class="btn btn-outline btn-xs" onclick="openEditModal('${r.id}')">✏</button><button class="btn btn-outline btn-xs" onclick="deleteRecord('${r.id}')">🗑</button>` : `<span class="meta-sub">🔒 Khoá</span>`;
+        const chkTd = auth ? `<td class="col-check text-center"><input type="checkbox" ${selectedIds.has(r.id) ? "checked" : ""} onchange="toggleRowSelect('${r.id}', this.checked)" /></td>` : "";
+        return `<tr>${chkTd}<td class="text-center">${i + 1}</td><td><strong style="color:${d.isWeekend ? "#b45309" : "var(--text-main)"};">${d.name}</strong><span class="meta-sub">${d.formattedDate}</span></td><td><strong>${escapeHtml(r.fullName)}</strong></td><td>${escapeHtml(r.position)}</td><td><strong>${escapeHtml(r.projectName)}</strong></td><td class="task-cell">${escapeHtml(r.taskContent)}</td><td class="text-right"><strong>${formatHours(h)} giờ</strong></td><td class="text-center">${appHtml}${meta}</td><td class="actions-cell"><div class="actions-wrap">${actHtml}</div></td></tr>`;
+      }).join("");
+      tfoot.innerHTML = `<tr>${auth ? '<td class="col-check"></td>' : ''}<td colspan="6" class="text-right">TỔNG CỘNG (${list.length} phiếu):</td><td class="text-right">${formatHours(sumH)} giờ</td><td colspan="2"></td></tr>`;
+      const wrap = document.getElementById("recordsTableWrap"), tbl = document.getElementById("recordsTable");
+      if (wrap && tbl) {
+        if (list.length > 10 && tbody.rows.length >= 10) {
+          const headH = tbl.tHead ? tbl.tHead.offsetHeight : 42;
+          const footH = tbl.tFoot ? tbl.tFoot.offsetHeight : 44;
+          let rowsH = 0;
+          for (let i = 0; i < 10; i++) rowsH += tbody.rows[i].offsetHeight;
+          wrap.style.maxHeight = (headH + rowsH + footH + 2) > 120 ? `${headH + rowsH + footH + 2}px` : "620px";
+        } else {
+          wrap.style.maxHeight = "none";
+        }
+      }
+      updateBulkBar(list);
+    }
+
+    // =========================================================================
+    // PER-PERSON INDIVIDUAL CHARTS (TỪNG NGƯỜI THEO TUẦN / THÁNG / NĂM)
+    // =========================================================================
+    function setPersonChartPeriod(p) {
+      personChartPeriod = p;
+      document.getElementById("pBtnWeek").classList.toggle("active", p === "week");
+      document.getElementById("pBtnMonth").classList.toggle("active", p === "month");
+      document.getElementById("pBtnYear").classList.toggle("active", p === "year");
+      renderPersonChartsSection();
+    }
+
+    function getWeeksInMonth(year, month) {
+      const daysInMonth = new Date(year, month, 0).getDate(), weeks = [], f = (d) => `${String(d).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
+      let startDay = 1, wNum = 1;
+      while (startDay <= daysInMonth) {
+        const dow = new Date(year, month - 1, startDay).getDay();
+        const endDay = Math.min(daysInMonth, startDay + (dow === 0 ? 0 : 7 - dow));
+        weeks.push({ key: `W${wNum}`, label: `Tuần ${wNum}`, fullTitle: `Tuần ${wNum} (${f(startDay)}–${f(endDay)}/${year})`, startDay, endDay });
+        startDay = endDay + 1; wNum++;
+      }
+      return weeks;
+    }
+
+    function getMonthsInYear(year) {
+      return Array.from({ length: 12 }, (_, i) => {
+        const mm = String(i + 1).padStart(2, "0");
+        return { key: `${year}-${mm}`, label: `T${i + 1}`, fullTitle: `Tháng ${mm}/${year}` };
+      });
+    }
+
+    function populateChartPeriodSelectors() {
+      const todayISO = getTodayISO(), curYM = todayISO.slice(0, 7), curY = todayISO.slice(0, 4);
+      const mSel = document.getElementById("chartMonthFilter"), ySel = document.getElementById("chartYearFilter");
+      const mPrev = mSel.value, yPrev = ySel.value;
+      const allYMs = [...new Set([curYM, ...records.map((r) => (r.date || "").slice(0, 7)).filter((s) => /^\d{4}-\d{2}$/.test(s))])].sort().reverse();
+      mSel.innerHTML = allYMs.map((ym) => `<option value="${ym}">Tháng ${ym.split("-")[1]}/${ym.split("-")[0]}</option>`).join("");
+      mSel.value = allYMs.includes(mPrev) ? mPrev : curYM;
+
+      const allYs = [...new Set([curY, ...records.map((r) => (r.date || "").slice(0, 4)).filter((s) => /^\d{4}$/.test(s))])].sort().reverse();
+      ySel.innerHTML = allYs.map((y) => `<option value="${y}">Năm ${y}</option>`).join("");
+      ySel.value = allYs.includes(yPrev) ? yPrev : curY;
+
+      mSel.classList.toggle("hidden", personChartPeriod !== "week");
+      ySel.classList.toggle("hidden", personChartPeriod !== "month");
+      return { targetYM: mSel.value || curYM, targetYear: ySel.value || curY };
+    }
+
+    function renderPersonChartsSection() {
+      const container = document.getElementById("personChartsGrid");
+      const { targetYM, targetYear } = populateChartPeriodSelectors();
+      const targetPerson = document.getElementById("chartPersonFilter").value;
+      const scope = document.getElementById("chartHoursScope").value;
+
+      const labelEl = document.getElementById("chartScopeLabel");
+      if (personChartPeriod === "week") { const [yy, mm] = targetYM.split("-"); labelEl.textContent = `Tuần trong Tháng ${mm}/${yy}`; }
+      else if (personChartPeriod === "month") labelEl.textContent = `Tháng trong Năm ${targetYear}`;
+      else labelEl.textContent = "Theo các Năm";
+
+      const scoped = records.filter((r) => scope === "approved" ? r.status === "approved" : scope === "valid" ? r.status !== "rejected" : true);
+      let timeline = [], periodRecords = [];
+      if (personChartPeriod === "week") {
+        const [yy, mm] = targetYM.split("-").map(Number);
+        timeline = getWeeksInMonth(yy, mm);
+        periodRecords = scoped.filter((r) => (r.date || "").startsWith(targetYM));
+      } else if (personChartPeriod === "month") {
+        timeline = getMonthsInYear(Number(targetYear));
+        periodRecords = scoped.filter((r) => (r.date || "").startsWith(targetYear + "-"));
+      } else {
+        const yrs = [...new Set(scoped.map((r) => (r.date || "").slice(0, 4)).filter((s) => /^\d{4}$/.test(s)))].sort();
+        timeline = yrs.map((yr) => ({ key: yr, label: `Năm ${yr}`, fullTitle: `Năm ${yr}` }));
+        periodRecords = scoped;
+      }
+
+      const personMap = new Map();
+      if (targetPerson) {
+        const uRef = authUsers.find((u) => u.fullName === targetPerson) || records.find((r) => r.fullName === targetPerson);
+        personMap.set(targetPerson, { name: targetPerson, position: uRef ? uRef.position : "", total: 0, count: 0, buckets: new Map() });
+      }
+      periodRecords.forEach((r) => {
+        if (targetPerson && r.fullName !== targetPerson) return;
+        const pKey = (r.fullName || "").trim(); if (!pKey) return;
+        if (!personMap.has(pKey)) personMap.set(pKey, { name: pKey, position: r.position || "", total: 0, count: 0, buckets: new Map() });
+        const pObj = personMap.get(pKey), h = Number(r.hours) || 0;
+        let bKey = "";
+        if (personChartPeriod === "week") {
+          const dn = parseInt((r.date || "").slice(8, 10), 10);
+          const wk = timeline.find((w) => dn >= w.startDay && dn <= w.endDay);
+          if (wk) bKey = wk.key;
+        } else if (personChartPeriod === "month") {
+          bKey = (r.date || "").slice(0, 7);
+        } else {
+          bKey = (r.date || "").slice(0, 4);
+        }
+        pObj.total += h; pObj.count++;
+        if (bKey) pObj.buckets.set(bKey, (pObj.buckets.get(bKey) || 0) + h);
+      });
+
+      const people = [...personMap.values()].sort((a, b) => b.total - a.total);
+      if (!people.length || !timeline.length) {
+        container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Chưa có dữ liệu tăng ca trong ${personChartPeriod === "week" ? `Tháng ${targetYM.split("-")[1]}/${targetYM.split("-")[0]}` : personChartPeriod === "month" ? `Năm ${targetYear}` : "kỳ đã chọn"}.</div>`;
+        return;
+      }
+
+      const isMany = timeline.length > 7;
+      container.innerHTML = people.map((p, idx) => {
+        const theme = PERSON_THEMES[idx % PERSON_THEMES.length];
+        const initials = p.name.split(" ").slice(-2).map((w) => w[0] || "").join("").toUpperCase();
+        const vals = timeline.map((b) => p.buckets.get(b.key) || 0);
+        const maxVal = Math.max(4, Math.ceil(Math.max(...vals, 1) / 2) * 2);
+
+        const W = 340, H = 158, pL = 24, pR = 10, pT = 22, pB = 26, pW = W - pL - pR, pH = H - pT - pB;
+        const step = pW / Math.max(1, timeline.length);
+        const barW = Math.min(34, step * 0.56);
+
+        const gridSvg = [0, 0.5, 1].map((t) => {
+          const y = pT + pH * (1 - t);
+          return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" /><text x="${pL - 4}" y="${y + 3}" text-anchor="end" font-size="10" fill="#64748b">${Math.round(maxVal * t * 10) / 10}</text>`;
+        }).join("");
+
+        const pts = [];
+        const barsSvg = timeline.map((b, bi) => {
+          const val = p.buckets.get(b.key) || 0;
+          const cx = pL + step * (bi + 0.5), x = cx - barW / 2;
+          const bh = (val / maxVal) * pH, y = pT + pH - bh;
+          pts.push({ cx, y, val });
+          const valTxt = Math.round(val * 10) / 10 + "g";
+
+          return `
+            <g class="svg-bar-rect">
+              <title>${escapeHtml(p.name)} — ${escapeHtml(b.fullTitle)}: ${formatHours(val)} giờ</title>
+              ${bh > 0 ? `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="4" fill="url(#pGrad_${idx})" />` : `<rect x="${x}" y="${pT + pH - 2}" width="${barW}" height="2" rx="1" fill="#e2e8f0" />`}
+              ${val > 0 ? `<text x="${cx}" y="${Math.max(12, y - 5)}" text-anchor="middle" font-size="${isMany ? 9 : 10.5}" font-weight="800" fill="${theme.line}">${valTxt}</text>` : ""}
+              <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="${isMany ? 9 : 10}" font-weight="600" fill="#475569">${escapeHtml(b.label)}</text>
+            </g>`;
+        }).join("");
+
+        const polyPts = pts.map((pt) => `${pt.cx},${pt.y}`).join(" ");
+        const areaPts = pts.length > 0 ? `${pts[0].cx},${pT + pH} ${polyPts} ${pts[pts.length - 1].cx},${pT + pH}` : "";
+        const dotsSvg = pts.map((pt) => pt.val > 0 ? `<circle cx="${pt.cx}" cy="${pt.y}" r="${isMany ? 2.5 : 3.5}" fill="#ffffff" stroke="${theme.line}" stroke-width="2" />` : "").join("");
+
+        const periodNote = personChartPeriod === "week" ? `tháng ${targetYM.split("-")[1]}/${targetYM.split("-")[0]}` : personChartPeriod === "month" ? `năm ${targetYear}` : "tất cả năm";
+        return `
+          <div class="person-chart-card">
+            <div class="person-card-top">
+              <div class="person-id-wrap">
+                <span class="avatar-circle" style="background:linear-gradient(135deg, ${theme.c1}, ${theme.c2});">${escapeHtml(initials)}</span>
+                <div>
+                  <strong style="display:block; font-size:14.5px; color:var(--text-main);">${escapeHtml(p.name)}</strong>
+                  <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(p.position)}</span>
+                </div>
+              </div>
+              <div class="person-total-pill">
+                <strong style="color:${theme.line};">${formatHours(p.total)} giờ</strong>
+                <span>${p.count} lượt (${periodNote})</span>
+              </div>
+            </div>
+
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
+              <defs>
+                <linearGradient id="pGrad_${idx}" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="${theme.c1}" />
+                  <stop offset="100%" stop-color="${theme.c2}" />
+                </linearGradient>
+              </defs>
+              ${gridSvg}
+              ${pts.length > 1 ? `<polygon points="${areaPts}" fill="${theme.area}" />` : ""}
+              ${barsSvg}
+              ${pts.length > 1 ? `<polyline fill="none" stroke="${theme.line}" stroke-width="1.6" stroke-dasharray="4 2" points="${polyPts}" />` : ""}
+              ${dotsSvg}
+            </svg>
+          </div>`;
+      }).join("");
+    }
+
+    function initUiMatrixControls() {
+      const cfg = getDefaultPrintCfg();
+      const mSel = document.getElementById("uiTsMonth");
+      mSel.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">Tháng ${String(i + 1).padStart(2, "0")}</option>`).join("");
+      syncUiMatrixControls(cfg);
+    }
+
+    function syncUiMatrixControls(cfg) {
+      const mEl = document.getElementById("uiTsMonth"), yEl = document.getElementById("uiTsYear"),
+            sEl = document.getElementById("uiTsScope"), wEl = document.getElementById("uiTsWeekend");
+      if (mEl) mEl.value = String(cfg.month);
+      if (yEl) yEl.value = String(cfg.year);
+      if (sEl) sEl.value = cfg.scope;
+      if (wEl) wEl.value = cfg.weekendMode;
+    }
+
+    function onTopDateFilterChange() {
+      const fm = document.getElementById("filterMonth").value, fy = document.getElementById("filterYear").value;
+      const cfg = getDefaultPrintCfg();
+      if (fm && /^\d{4}-\d{2}$/.test(fm)) { const [y, m] = fm.split("-").map(Number); cfg.year = y; cfg.month = m; }
+      else if (fy && /^\d{4}$/.test(fy)) { cfg.year = Number(fy); }
+      try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncUiMatrixControls(cfg);
+      renderAll();
+    }
+
+    function onUiMatrixCtrlChange() {
+      const cfg = getEffectivePrintCfg();
+      try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      renderMonthlyMatrixSection(cfg);
+    }
+
+    function updatePrintSubtitle() {
+      renderMonthlyMatrixSection(getEffectivePrintCfg());
+    }
+
+    function renderMonthlyMatrixSection(cfg) {
+      const html = renderTimesheetHTML(buildTimesheetMatrix(cfg));
+      document.getElementById("printSheetMount").innerHTML = html;
+      const uiBox = document.getElementById("uiTimesheetMatrixBox");
+      if (uiBox) uiBox.innerHTML = html;
+      const badge = document.getElementById("uiMatrixPeriodBadge");
+      if (badge) badge.textContent = `Tháng ${String(cfg.month).padStart(2, "0")}/${cfg.year}`;
+    }
+
+    // =========================================================================
+    // MONTHLY TIMESHEET MATRIX (CODECO33) — PRINT PDF & NATIVE XLSX EXPORT
+    // =========================================================================
+    function getDefaultPrintCfg() {
+      const now = new Date();
+      let saved = {};
+      try { const raw = localStorage.getItem(PRINT_CFG_KEY); if (raw) saved = JSON.parse(raw) || {}; } catch (e) {}
+      return {
+        company: saved.company || "CÔNG TY CỔ PHẦN TƯ VẤN PHÁT TRIỂN CÔNG TRÌNH 33 (CODECO33)",
+        department: saved.department || "PHÒNG TƯ VẤN CÔNG NGHỆ",
+        year: Number(saved.year) || now.getFullYear(),
+        month: Number(saved.month) || (now.getMonth() + 1),
+        scope: saved.scope || "valid",
+        weekendMode: saved.weekendV2 ? (saved.weekendMode || "last2_sat_sun") : "last2_sat_sun",
+        weekendV2: true,
+        staffScope: saved.staffScope || "active",
+        includeTotalCol: Boolean(saved.includeTotalCol)
+      };
+    }
+
+    function getEffectivePrintCfg() {
+      const cfg = getDefaultPrintCfg();
+      const mEl = document.getElementById("uiTsMonth"), yEl = document.getElementById("uiTsYear"),
+            sEl = document.getElementById("uiTsScope"), wEl = document.getElementById("uiTsWeekend");
+      if (mEl && mEl.value) cfg.month = Math.min(12, Math.max(1, Number(mEl.value) || cfg.month));
+      if (yEl && yEl.value) cfg.year = Math.min(2099, Math.max(2000, Number(yEl.value) || cfg.year));
+      if (sEl && sEl.value) cfg.scope = sEl.value;
+      if (wEl && wEl.value) cfg.weekendMode = wEl.value;
+      return cfg;
+    }
+
+    function savePrintCfgFromModal() {
+      const cfg = {
+        company: document.getElementById("tsCompanyInput").value.trim() || "CÔNG TY CỔ PHẦN TƯ VẤN PHÁT TRIỂN CÔNG TRÌNH 33 (CODECO33)",
+        department: document.getElementById("tsDeptInput").value.trim() || "PHÒNG TƯ VẤN CÔNG NGHỆ",
+        month: Math.min(12, Math.max(1, Number(document.getElementById("tsMonthSelect").value) || 1)),
+        year: Math.min(2099, Math.max(2000, Number(document.getElementById("tsYearInput").value) || new Date().getFullYear())),
+        scope: document.getElementById("tsScopeSelect").value,
+        weekendMode: document.getElementById("tsWeekendSelect").value,
+        weekendV2: true,
+        staffScope: document.getElementById("tsStaffScopeSelect").value,
+        includeTotalCol: document.getElementById("tsTotalColChk").checked
+      };
+      try { localStorage.setItem(PRINT_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncUiMatrixControls(cfg);
+      return cfg;
+    }
+
+    function openTimesheetModal() {
+      const cfg = getEffectivePrintCfg();
+      const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${cfg.month === i + 1 ? "selected" : ""}>Tháng ${String(i + 1).padStart(2, "0")}</option>`).join("");
+      document.getElementById("timesheetModalBody").innerHTML = `
+        <div class="form-grid" style="gap:10px; background:var(--bg-subtle); padding:12px; border-radius:8px; border:1px solid var(--border-light);">
+          <div class="field-group col-span-6"><label for="tsCompanyInput">Tên đơn vị / Công ty</label><input id="tsCompanyInput" type="text" class="form-control" value="${escapeHtml(cfg.company)}" oninput="refreshTimesheetPreview()" /></div>
+          <div class="field-group col-span-6"><label for="tsDeptInput">Tên phòng ban / Bộ phận</label><input id="tsDeptInput" type="text" class="form-control" value="${escapeHtml(cfg.department)}" oninput="refreshTimesheetPreview()" /></div>
+          <div class="field-group col-span-3"><label for="tsMonthSelect">Tháng chấm công</label><select id="tsMonthSelect" class="form-control" onchange="refreshTimesheetPreview()">${monthOpts}</select></div>
+          <div class="field-group col-span-3"><label for="tsYearInput">Năm</label><input id="tsYearInput" type="number" class="form-control" min="2000" max="2099" value="${cfg.year}" oninput="refreshTimesheetPreview()" /></div>
+          <div class="field-group col-span-3"><label for="tsScopeSelect">Phiếu tính giờ</label><select id="tsScopeSelect" class="form-control" onchange="refreshTimesheetPreview()"><option value="valid" ${cfg.scope === "valid" ? "selected" : ""}>Duyệt + Đang chờ</option><option value="approved" ${cfg.scope === "approved" ? "selected" : ""}>Chỉ Đã phê duyệt</option><option value="all" ${cfg.scope === "all" ? "selected" : ""}>Tất cả phiếu</option></select></div>
+          <div class="field-group col-span-3"><label for="tsWeekendSelect">Tô xám cuối tuần</label><select id="tsWeekendSelect" class="form-control" onchange="refreshTimesheetPreview()"><option value="last2_sat_sun" ${cfg.weekendMode === "last2_sat_sun" ? "selected" : ""}>Nghỉ CN &amp; 2 T7 cuối tháng</option><option value="sun" ${cfg.weekendMode === "sun" ? "selected" : ""}>Chỉ Chủ Nhật (CN)</option><option value="sat_sun" ${cfg.weekendMode === "sat_sun" ? "selected" : ""}>Thứ 7 &amp; Chủ Nhật</option></select></div>
+          <div class="field-group col-span-4"><label for="tsStaffScopeSelect">Danh sách nhân sự</label><select id="tsStaffScopeSelect" class="form-control" onchange="refreshTimesheetPreview()"><option value="active" ${cfg.staffScope === "active" ? "selected" : ""}>Tất cả nhân sự hoạt động</option><option value="with_ot" ${cfg.staffScope === "with_ot" ? "selected" : ""}>Chỉ người có tăng ca</option></select></div>
+          <div class="field-group col-span-8" style="justify-content:flex-end;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:20px;">
+              <input id="tsTotalColChk" type="checkbox" ${cfg.includeTotalCol ? "checked" : ""} onchange="refreshTimesheetPreview()" />
+              <span>Thêm cột <strong>Tổng giờ</strong> riêng trước cột Ghi chú (cột Ghi chú luôn để trống theo mẫu)</span>
+            </label>
+          </div>
+        </div>
+        <div id="tsPreviewContainer" class="ts-preview-wrap"></div>`;
+      refreshTimesheetPreview();
+      openModal("timesheetModal");
+    }
+
+    function refreshTimesheetPreview() {
+      const cfg = document.getElementById("tsCompanyInput") ? savePrintCfgFromModal() : getEffectivePrintCfg();
+      const html = renderTimesheetHTML(buildTimesheetMatrix(cfg));
+      const box = document.getElementById("tsPreviewContainer");
+      if (box) box.innerHTML = html;
+      const uiBox = document.getElementById("uiTimesheetMatrixBox");
+      if (uiBox) uiBox.innerHTML = html;
+      const badge = document.getElementById("uiMatrixPeriodBadge");
+      if (badge) badge.textContent = `Tháng ${String(cfg.month).padStart(2, "0")}/${cfg.year}`;
+      document.getElementById("printSheetMount").innerHTML = html;
+    }
+
+    function isMatrixWeekend(dt, weekendMode) {
+      const dow = dt.getDay();
+      if (dow === 0) return true;
+      if (weekendMode === "sat_sun") return dow === 6;
+      if (weekendMode === "last2_sat_sun" && dow === 6) {
+        const lastDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+        return dt.getDate() + 14 > lastDay;
+      }
+      return false;
+    }
+
+    function buildTimesheetMatrix(cfg) {
+      const days = [];
+      for (let i = 0; i < 31; i++) {
+        const dt = new Date(cfg.year, cfg.month - 1, 1 + i);
+        const dow = dt.getDay();
+        const inMonth = dt.getMonth() + 1 === cfg.month;
+        const dayLabel = inMonth ? String(dt.getDate()).padStart(2, "0") : `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`;
+        const isWeekend = isMatrixWeekend(dt, cfg.weekendMode);
+        days.push({ idx: i, wd: WD_SHORT_VI[dow], dayLabel, inMonth, isWeekend });
+      }
+      const ymPrefix = `${cfg.year}-${String(cfg.month).padStart(2, "0")}-`;
+      const monthRecs = records.filter((r) => {
+        if (!r.date || !r.date.startsWith(ymPrefix)) return false;
+        if (cfg.scope === "approved") return r.status === "approved";
+        if (cfg.scope === "valid") return r.status !== "rejected";
+        return true;
+      });
+      const rowMap = new Map();
+      if (cfg.staffScope === "active") {
+        authUsers.filter((u) => u.active && u.permRole !== "admin").forEach((u) => {
+          rowMap.set(u.fullName.trim(), { fullName: u.fullName.trim(), position: u.position.trim(), dayHours: new Array(31).fill(0), total: 0, projects: new Set() });
+        });
+      }
+      monthRecs.forEach((r) => {
+        const name = (r.fullName || "").trim();
+        if (!name) return;
+        if (!rowMap.has(name)) rowMap.set(name, { fullName: name, position: (r.position || "").trim(), dayHours: new Array(31).fill(0), total: 0, projects: new Set() });
+        const row = rowMap.get(name), dayNum = parseInt(r.date.slice(8, 10), 10) - 1, hrs = Number(r.hours) || 0;
+        if (dayNum >= 0 && dayNum < 31) row.dayHours[dayNum] += hrs;
+        row.total += hrs;
+        if (r.projectName) row.projects.add(r.projectName.trim());
+      });
+      const rows = [...rowMap.values()];
+      const colTotals = new Array(31).fill(0);
+      let grandTotal = 0;
+      rows.forEach((row) => {
+        grandTotal += row.total;
+        row.dayHours.forEach((h, i) => { colTotals[i] += h; });
+      });
+      return { cfg, days, rows, colTotals, grandTotal };
+    }
+
+    function fmtCellNum(v) {
+      const n = Math.round((Number(v) || 0) * 100) / 100;
+      return n > 0 ? String(n) : "";
+    }
+
+    function renderTimesheetHTML(mat) {
+      const { cfg, days, rows } = mat;
+      const wdCells = days.map((d) => `<th class="${d.isWeekend ? "ts-wknd" : ""}">${d.wd}</th>`).join("");
+      const numCells = days.map((d) => `<th class="${d.isWeekend ? "ts-wknd" : ""}">${d.dayLabel}</th>`).join("");
+      const bodyHtml = !rows.length
+        ? `<tr><td colspan="${cfg.includeTotalCol ? 36 : 35}" style="padding:16px; font-style:italic;">Chưa có dữ liệu nhân sự hoặc chấm tăng ca trong tháng này.</td></tr>`
+        : rows.map((row, idx) => {
+            const cells = days.map((d, di) => `<td class="${d.isWeekend ? "ts-wknd" : ""}">${d.inMonth ? fmtCellNum(row.dayHours[di]) : ""}</td>`).join("");
+            const totTd = cfg.includeTotalCol ? `<td style="font-weight:700;">${fmtCellNum(row.total)}</td>` : "";
+            return `<tr><td>${idx + 1}</td><td class="ts-left"><strong>${escapeHtml(row.fullName)}</strong></td><td class="ts-left">${escapeHtml(row.position)}</td>${cells}${totTd}<td class="ts-left"></td></tr>`;
+          }).join("");
+      const colGroupHtml = cfg.includeTotalCol
+        ? `<col style="width:2.6%;"/><col style="width:13.2%;"/><col style="width:10%;"/>${days.map(() => `<col style="width:1.95%;"/>`).join("")}<col style="width:4.5%;"/><col style="width:9.25%;"/>`
+        : `<col style="width:2.6%;"/><col style="width:13.6%;"/><col style="width:10.5%;"/>${days.map(() => `<col style="width:2.05%;"/>`).join("")}<col style="width:9.75%;"/>`;
+      const mPad = String(cfg.month).padStart(2, "0");
+
+      return `
+        <div class="ts-doc">
+          <div class="ts-org">${escapeHtml(cfg.company)}</div>
+          <div class="ts-title">BẢNG CHẤM CÔNG LÀM THÊM GIỜ ${escapeHtml(cfg.department)}</div>
+          <div class="ts-period">Tháng &nbsp;&nbsp;${mPad}&nbsp;&nbsp; Năm &nbsp;&nbsp;${cfg.year}</div>
+          <table class="ts-table">
+            <colgroup>${colGroupHtml}</colgroup>
+            <thead>
+              <tr>
+                <th rowspan="3">TT</th>
+                <th rowspan="3">Họ và tên</th>
+                <th rowspan="3">Cấp bậc,<br />chức vụ</th>
+                <th colspan="31">Ngày trong tháng</th>
+                ${cfg.includeTotalCol ? `<th rowspan="3">Tổng<br />giờ</th>` : ""}
+                <th rowspan="3">Ghi chú</th>
+              </tr>
+              <tr>${wdCells}</tr>
+              <tr>${numCells}</tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+          <div class="ts-signature-right">
+            <div class="ts-sig-box">
+              <div class="ts-sign-date">Ngày ...... tháng ${mPad} năm ${cfg.year}</div>
+              <div class="ts-sign-role">TRƯỞNG PHÒNG</div>
+              ${(() => { const h = getDeptHeadName(); return '<div class="' + (h === "(Ký, ghi rõ họ tên)" ? "ts-sign-note" : "ts-sign-name") + '">' + escapeHtml(h) + '</div>'; })()}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function printTimesheetPDF() {
+      refreshTimesheetPreview();
+      window.print();
+    }
+
+    function xmlEsc(s) {
+      return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function colLetter(n) {
+      let s = "";
+      while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+      return s;
+    }
+
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function buildZipBlob(entries) {
+      const enc = new TextEncoder(), locals = [], centrals = [];
+      let offset = 0;
+      entries.forEach((ent) => {
+        const nameB = enc.encode(ent.name), dataB = enc.encode(ent.data), crc = crc32(dataB);
+        const lh = new Uint8Array(30 + nameB.length), lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true); lv.setUint16(10, 0, true); lv.setUint16(12, 0x5421, true);
+        lv.setUint32(14, crc, true); lv.setUint32(18, dataB.length, true); lv.setUint32(22, dataB.length, true);
+        lv.setUint16(26, nameB.length, true); lv.setUint16(28, 0, true);
+        lh.set(nameB, 30);
+        locals.push(lh, dataB);
+
+        const ch = new Uint8Array(46 + nameB.length), cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, 0, true); cv.setUint16(14, 0x5421, true);
+        cv.setUint32(16, crc, true); cv.setUint32(20, dataB.length, true); cv.setUint32(24, dataB.length, true);
+        cv.setUint16(28, nameB.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameB, 46);
+        centrals.push(ch);
+        offset += lh.length + dataB.length;
+      });
+      const cdSize = centrals.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+      return new Blob([...locals, ...centrals, eocd], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
+
+    function exportTimesheetXlsx() {
+      const cfg = document.getElementById("tsCompanyInput") ? savePrintCfgFromModal() : getEffectivePrintCfg();
+      const mat = buildTimesheetMatrix(cfg);
+      const { days, rows } = mat;
+      const totalColIdx = cfg.includeTotalCol ? 35 : 0;
+      const lastColIdx = cfg.includeTotalCol ? 36 : 35;
+      const lastColL = colLetter(lastColIdx);
+      const mPad = String(cfg.month).padStart(2, "0");
+
+      const cStr = (r, c, txt, s) => `<c r="${colLetter(c)}${r}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${xmlEsc(txt)}</t></is></c>`;
+      const cEmp = (r, c, s) => `<c r="${colLetter(c)}${r}" s="${s}"/>`;
+      const cNum = (r, c, val, s) => `<c r="${colLetter(c)}${r}" s="${s}"><v>${val}</v></c>`;
+      const cFrm = (r, c, f, s) => `<c r="${colLetter(c)}${r}" s="${s}"><f>${xmlEsc(f)}</f></c>`;
+
+      const sheetRows = [];
+      const merges = [`A1:${lastColL}1`, `A2:${lastColL}2`, `N3:O3`, `Q3:R3`, `S3:T3`, `A4:A6`, `B4:B6`, `C4:C6`, `D4:AH4`];
+      if (cfg.includeTotalCol) merges.push("AI4:AI6");
+      merges.push(`${lastColL}4:${lastColL}6`);
+
+      sheetRows.push(`<row r="1" ht="25" customHeight="1">${cStr(1, 1, cfg.company, 1)}</row>`);
+      sheetRows.push(`<row r="2" ht="25" customHeight="1">${cStr(2, 1, `BẢNG CHẤM CÔNG LÀM THÊM GIỜ ${cfg.department}`, 1)}</row>`);
+      sheetRows.push(`<row r="3" ht="22" customHeight="1">${cStr(3, 14, "Tháng", 2)}${cEmp(3, 15, 2)}${cStr(3, 16, mPad, 2)}${cStr(3, 17, "Năm", 2)}${cEmp(3, 18, 2)}${cStr(3, 19, String(cfg.year), 2)}${cEmp(3, 20, 2)}</row>`);
+
+      const r4 = [cStr(4, 1, "TT", 3), cStr(4, 2, "Họ và tên", 3), cStr(4, 3, "Cấp bậc,\nchức vụ", 3), cStr(4, 4, "Ngày trong tháng", 3)];
+      for (let i = 5; i <= 34; i++) r4.push(cEmp(4, i, 3));
+      if (cfg.includeTotalCol) r4.push(cStr(4, totalColIdx, "Tổng\ngiờ", 3));
+      r4.push(cStr(4, lastColIdx, "Ghi chú", 3));
+      sheetRows.push(`<row r="4" ht="28" customHeight="1">${r4.join("")}</row>`);
+
+      const r5 = [cEmp(5, 1, 3), cEmp(5, 2, 3), cEmp(5, 3, 3)];
+      days.forEach((d, di) => r5.push(cStr(5, 4 + di, d.wd, d.isWeekend ? 4 : 3)));
+      if (cfg.includeTotalCol) r5.push(cEmp(5, totalColIdx, 3));
+      r5.push(cEmp(5, lastColIdx, 3));
+      sheetRows.push(`<row r="5" ht="22" customHeight="1">${r5.join("")}</row>`);
+
+      const r6 = [cEmp(6, 1, 3), cEmp(6, 2, 3), cEmp(6, 3, 3)];
+      days.forEach((d, di) => r6.push(cStr(6, 4 + di, d.dayLabel, d.isWeekend ? 4 : 3)));
+      if (cfg.includeTotalCol) r6.push(cEmp(6, totalColIdx, 3));
+      r6.push(cEmp(6, lastColIdx, 3));
+      sheetRows.push(`<row r="6" ht="22" customHeight="1">${r6.join("")}</row>`);
+
+      const startDataRow = 7;
+      if (!rows.length) {
+        const emptyCells = [cEmp(startDataRow, 1, 5), cEmp(startDataRow, 2, 6), cEmp(startDataRow, 3, 6)];
+        days.forEach((d, di) => emptyCells.push(cEmp(startDataRow, 4 + di, d.isWeekend ? 8 : 7)));
+        if (cfg.includeTotalCol) emptyCells.push(cEmp(startDataRow, totalColIdx, 7));
+        emptyCells.push(cEmp(startDataRow, lastColIdx, 6));
+        sheetRows.push(`<row r="${startDataRow}" ht="26" customHeight="1">${emptyCells.join("")}</row>`);
+      } else {
+        rows.forEach((row, idx) => {
+          const rn = startDataRow + idx;
+          const cells = [cNum(rn, 1, idx + 1, 5), cStr(rn, 2, row.fullName, 6), cStr(rn, 3, row.position, 6)];
+          days.forEach((d, di) => {
+            const st = d.isWeekend ? 8 : 7, val = d.inMonth ? Math.round((row.dayHours[di] || 0) * 100) / 100 : 0;
+            cells.push(val > 0 ? cNum(rn, 4 + di, val, st) : cEmp(rn, 4 + di, st));
+          });
+          if (cfg.includeTotalCol) cells.push(cFrm(rn, totalColIdx, `SUM(D${rn}:AH${rn})`, 9));
+          cells.push(cEmp(rn, lastColIdx, 6));
+          sheetRows.push(`<row r="${rn}" ht="26" customHeight="1">${cells.join("")}</row>`);
+        });
+      }
+
+      const endDataRow = rows.length ? startDataRow + rows.length - 1 : startDataRow;
+      const headName = getDeptHeadName(), isSignPh = headName === "(Ký, ghi rõ họ tên)";
+      const rSignDate = endDataRow + 2, rSignTitle = endDataRow + 3, rSignName = isSignPh ? rSignTitle + 1 : rSignTitle + 4;
+      merges.push(`AC${rSignDate}:${lastColL}${rSignDate}`, `AC${rSignTitle}:${lastColL}${rSignTitle}`, `AC${rSignName}:${lastColL}${rSignName}`);
+      sheetRows.push(`<row r="${rSignDate}" ht="20" customHeight="1">${cStr(rSignDate, 29, `Ngày ...... tháng ${mPad} năm ${cfg.year}`, 12)}</row>`);
+      sheetRows.push(`<row r="${rSignTitle}" ht="22" customHeight="1">${cStr(rSignTitle, 29, "TRƯỞNG PHÒNG", 11)}</row>`);
+      sheetRows.push(`<row r="${rSignName}" ht="22" customHeight="1">${cStr(rSignName, 29, headName, isSignPh ? 12 : 11)}</row>`);
+
+      const colsXml = [
+        `<col min="1" max="1" width="5.5" customWidth="1"/>`,
+        `<col min="2" max="2" width="25" customWidth="1"/>`,
+        `<col min="3" max="3" width="20" customWidth="1"/>`,
+        `<col min="4" max="34" width="5.2" customWidth="1"/>`,
+        cfg.includeTotalCol ? `<col min="35" max="35" width="9" customWidth="1"/>` : "",
+        `<col min="${lastColIdx}" max="${lastColIdx}" width="22" customWidth="1"/>`
+      ].join("");
+
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1"><numFmt numFmtId="164" formatCode="0.##;-0.##;&quot;&quot;"/></numFmts>
+  <fonts count="5">
+    <font><sz val="10"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="12"/><name val="Times New Roman"/></font>
+    <font><b/><i/><sz val="11"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="10"/><name val="Times New Roman"/></font>
+    <font><i/><sz val="10"/><name val="Times New Roman"/></font>
+  </fonts>
+  <fills count="4">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="13">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+      const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+  <sheetViews><sheetView workbookViewId="0"/></sheetViews>
+  <sheetFormatPr defaultRowHeight="20"/>
+  <cols>${colsXml}</cols>
+  <sheetData>${sheetRows.join("")}</sheetData>
+  <mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>
+  <pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.2" footer="0.2"/>
+  <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+      const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="ChamTangCa_T${mPad}_${cfg.year}" sheetId="1" r:id="rId1"/></sheets>
+  <calcPr calcId="191029" fullCalcOnLoad="1"/>
+</workbook>`;
+
+      const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+      const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+      const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+      const blob = buildZipBlob([
+        { name: "[Content_Types].xml", data: contentTypesXml },
+        { name: "_rels/.rels", data: relsXml },
+        { name: "xl/workbook.xml", data: workbookXml },
+        { name: "xl/_rels/workbook.xml.rels", data: wbRelsXml },
+        { name: "xl/styles.xml", data: stylesXml },
+        { name: "xl/worksheets/sheet1.xml", data: sheetXml }
+      ]);
+
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = `BangChamCong_LamThemGio_T${mPad}_${cfg.year}.xlsx`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast(`Đã xuất file Excel mẫu CODECO33 (.xlsx) Tháng ${mPad}/${cfg.year}!`, "success");
+    }
+
+    // =========================================================================
+    // EXPORT, SYNC & MODALS
+    // =========================================================================
+    function openSyncModal() {
+      const authorized = canApprove();
+      document.getElementById("syncModalBody").innerHTML = `
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px; border-radius:8px; font-size:13px;">
+          <strong>1. Chia sẻ phiếu tăng ca bằng file JSON:</strong>
+          <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
+            <button class="btn btn-success btn-sm" onclick="exportJSON()">📤 Xuất file JSON</button>
+            ${authorized ? `<label class="btn btn-primary btn-sm" style="cursor:pointer;">📥 Nhập &amp; Gộp JSON<input type="file" accept=".json" style="display:none;" onchange="importAndMergeJSON(event)" /></label>` : ""}
+          </div>
+        </div>
+        ${authorized ? `<div style="border:1px solid var(--border-light); padding:14px; border-radius:8px;"><strong>2. Đồng bộ trực tuyến Google Sheets:</strong><div class="field-group" style="margin:8px 0 10px;"><label for="cloudWebhookUrl">URL Google Apps Script</label><div style="display:flex; gap:8px;"><input type="url" id="cloudWebhookUrl" value="${escapeHtml(webhookUrl)}" class="form-control" /><button class="btn btn-primary btn-sm" onclick="saveWebhookUrl()">Lưu URL</button></div></div><div style="display:flex; gap:8px;"><button class="btn btn-success btn-sm" onclick="pushToCloud()">⬆ Đẩy lên</button><button class="btn btn-outline btn-sm" onclick="pullFromCloud()">⬇ Tải về</button></div></div>` : ""}`;
+      openModal("syncModal");
+    }
+
+    function csvEscape(v) { return `"${String(v == null ? "" : v).replace(/"/g, '""')}"`; }
+    function exportExcelCSV() {
+      const list = getFilteredRecords(); if (!list.length) { showToast("Không có dữ liệu!", "warning"); return; }
+      const stL = (s) => s === "approved" ? "Phê duyệt" : s === "rejected" ? "Không duyệt" : "Đang chờ";
+      const lines = [["STT", "Thứ", "Ngày tháng", "Tuần", "Tháng", "Năm", "Họ và tên", "Chức vụ", "Tên dự án", "Nội dung công việc", "Số giờ tăng ca", "Trạng thái", "Người duyệt", "Ghi chú"].map(csvEscape).join(",")];
+      list.forEach((r, idx) => { const d = getWeekdayInfo(r.date), w = getWeekInfo(r.date); lines.push([idx + 1, d.name, d.formattedDate, w.label, r.date.slice(0, 7), r.date.slice(0, 4), r.fullName, r.position, r.projectName, r.taskContent, formatHours(r.hours), stL(r.status), r.approver || "", r.approvalNote || ""].map(csvEscape).join(",")); });
+      const b = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" }), u = URL.createObjectURL(b), a = document.createElement("a");
+      a.href = u; a.download = `BangChamTangCa_${getTodayISO()}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u);
+      showToast("Đã xuất file Excel (.csv).", "success");
+    }
+    function exportJSON() { const b = new Blob([JSON.stringify(records, null, 2)], { type: "application/json;charset=utf-8;" }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `PhieuTangCa_${getTodayISO()}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); }
+    function importAndMergeJSON(e) { if (!canApprove()) return; const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = (ev) => { try { const arr = JSON.parse(ev.target.result); if (!Array.isArray(arr)) throw new Error("Sai định dạng"); const ids = new Set(records.map((r) => r.id)); let c = 0; arr.forEach((it) => { if (it && it.id && it.fullName && it.date && !ids.has(it.id)) { it.status = "pending"; it.approver = ""; it.approvalNote = ""; records.push(it); ids.add(it.id); c++; } }); saveRecords(); renderAll(); closeModal("syncModal"); showToast(`Đã gộp ${c} phiếu mới.`, "success"); } catch (err) { showToast("Lỗi JSON: " + err.message, "error"); } }; rd.readAsText(f); e.target.value = ""; }
+    function saveWebhookUrl() { if (!canApprove()) return; webhookUrl = document.getElementById("cloudWebhookUrl").value.trim(); localStorage.setItem(WEBHOOK_KEY, webhookUrl); showToast("Đã lưu URL.", "success"); }
+    async function pushToCloud() { if (!canApprove()) return; saveWebhookUrl(); if (!webhookUrl) return; try { await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(isAdmin() ? { records, authUsers } : { records }) }); showToast("Đã đẩy lên Google Sheets!", "success"); } catch (e) { showToast("Lỗi: " + e.message, "error"); } }
+    async function pullFromCloud() { if (!canApprove()) return; saveWebhookUrl(); if (!webhookUrl) return; try { const res = await fetch(webhookUrl), data = await res.json(); if (Array.isArray(data)) records = data; else if (data && Array.isArray(data.records)) { records = data.records; if (isAdmin() && Array.isArray(data.authUsers) && data.authUsers.length) { authUsers = data.authUsers; saveUsers(); populateStaffSelectors(); } } saveRecords(); renderAll(); closeModal("syncModal"); showToast("Đã tải dữ liệu về.", "success"); } catch (e) { showToast("Lỗi: " + e.message, "error"); } }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    document.addEventListener("click", (e) => { if (e.target.classList && e.target.classList.contains("modal-backdrop")) e.target.classList.remove("open"); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open")); });
+    function showToast(msg, type = "info") { const c = document.getElementById("toastContainer"), el = document.createElement("div"); el.className = `toast ${type}`; el.textContent = msg; c.appendChild(el); setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 260); }, 3200); }
+    function escapeHtml(str) { return String(str == null ? "" : str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+
+    // =========================================================================
+    // SEASONAL & VIETNAMESE HOLIDAY THEME ENGINE (CSS + ANIMATED CANVAS)
+    // =========================================================================
+    const THEME_KEY = "CHAM_TANG_CA_THEME_V1";
+    const SOUND_KEY = "CHAM_TANG_CA_SOUND_V1";
+    let __wantSound = true;
+    const SEASON_THEMES = {
+      spring: {
+        name: "🌸 Mùa Xuân", badge: "🌸 Mùa Xuân", video: "mùa xuân.mp4", effect: "petals", sceneKey: "spring",
+        bg: "linear-gradient(135deg, #fdf2f8 0%, #f0fdf4 50%, #eff6ff 100%)",
+        orb1: "rgba(244, 114, 182, 0.34)", orb2: "rgba(52, 211, 153, 0.32)",
+        header: "linear-gradient(135deg, #065f46 0%, #059669 48%, #be185d 100%)",
+        headerGlass: "rgba(6, 95, 70, 0.68)", accA: "#fbcfe8", accB: "#a7f3d0", colors: ["#f472b6", "#fb7185", "#fbcfe8", "#34d399"]
+      },
+      summer: {
+        name: "☀️ Mùa Hạ", badge: "☀️ Mùa Hạ", video: "mùa hạ.mp4", effect: "sunbeams", sceneKey: "summer",
+        bg: "linear-gradient(135deg, #e0f2fe 0%, #fef9c3 52%, #ecfeff 100%)",
+        orb1: "rgba(250, 204, 21, 0.36)", orb2: "rgba(56, 189, 248, 0.34)",
+        header: "linear-gradient(135deg, #0c4a6e 0%, #0284c7 52%, #0d9488 100%)",
+        headerGlass: "rgba(12, 74, 110, 0.68)", accA: "#fef08a", accB: "#7dd3fc", colors: ["#fbbf24", "#fde047", "#38bdf8", "#fb923c"]
+      },
+      autumn: {
+        name: "🍂 Mùa Thu", badge: "🍂 Mùa Thu", video: "mùa thu.mp4", effect: "leaves", sceneKey: "autumn",
+        bg: "linear-gradient(135deg, #fffbeb 0%, #ffedd5 52%, #fef3c7 100%)",
+        orb1: "rgba(245, 158, 11, 0.38)", orb2: "rgba(234, 88, 12, 0.30)",
+        header: "linear-gradient(135deg, #78350f 0%, #b45309 50%, #c2410c 100%)",
+        headerGlass: "rgba(120, 53, 15, 0.70)", accA: "#fde68a", accB: "#fdba74", colors: ["#f59e0b", "#ea580c", "#d97706", "#ef4444"]
+      },
+      winter: {
+        name: "❄️ Mùa Đông", badge: "❄️ Mùa Đông", video: "mùa đông.mp4", effect: "snow", sceneKey: "winter",
+        bg: "linear-gradient(135deg, #e0f2fe 0%, #eef2ff 50%, #f1f5f9 100%)",
+        orb1: "rgba(56, 189, 248, 0.36)", orb2: "rgba(129, 140, 248, 0.34)",
+        header: "linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #0369a1 100%)",
+        headerGlass: "rgba(15, 23, 42, 0.70)", accA: "#bae6fd", accB: "#ddd6fe", colors: ["#60a5fa", "#93c5fd", "#ffffff", "#c4b5fd"]
+      },
+      newyear: {
+        name: "🎆 Tết Dương Lịch", badge: "🎆 Chúc Mừng Năm Mới (1/1)", video: "tết dương lịch.mp4", effect: "fireworks", sceneKey: "tet",
+        bg: "linear-gradient(135deg, #eff6ff 0%, #fef9c3 50%, #f5f3ff 100%)",
+        orb1: "rgba(59, 130, 246, 0.34)", orb2: "rgba(250, 204, 21, 0.36)",
+        header: "linear-gradient(135deg, #1e1b4b 0%, #1d4ed8 55%, #b45309 100%)",
+        headerGlass: "rgba(30, 27, 75, 0.70)", accA: "#fde047", accB: "#93c5fd", colors: ["#fde047", "#60a5fa", "#f43f5e", "#ffffff"]
+      },
+      tet: {
+        name: "🧧 Tết Nguyên Đán", badge: "🧧 Tết Nguyên Đán", video: "tết nguyên đán.mp4", effect: "tet", sceneKey: "tet",
+        bg: "linear-gradient(135deg, #fff1f2 0%, #fef3c7 52%, #ffedd5 100%)",
+        orb1: "rgba(239, 68, 68, 0.30)", orb2: "rgba(250, 204, 21, 0.40)",
+        header: "linear-gradient(135deg, #7f1d1d 0%, #dc2626 52%, #b45309 100%)",
+        headerGlass: "rgba(127, 29, 29, 0.70)", accA: "#fde047", accB: "#fda4af", colors: ["#facc15", "#f59e0b", "#ef4444", "#fb7185"]
+      },
+      hungvuong: {
+        name: "⛩️ Giỗ Tổ Hùng Vương", badge: "⛩️ Giỗ Tổ Hùng Vương (10/3 ÂL)", video: "10-3.mp4", effect: "petals", sceneKey: "national",
+        bg: "linear-gradient(135deg, #fef2f2 0%, #fef3c7 55%, #f0fdf4 100%)",
+        orb1: "rgba(180, 83, 9, 0.34)", orb2: "rgba(220, 38, 38, 0.28)",
+        header: "linear-gradient(135deg, #78350f 0%, #991b1b 55%, #b45309 100%)",
+        headerGlass: "rgba(120, 53, 15, 0.70)", accA: "#fde047", accB: "#fdba74", colors: ["#facc15", "#ef4444", "#f59e0b"]
+      },
+      april30: {
+        name: "🇻🇳 Lễ 30/4 - 1/5", badge: "🇻🇳 Ngày Giải phóng 30/4 & 1/5", video: "30-4.mp4", effect: "fireworks", sceneKey: "national",
+        bg: "linear-gradient(135deg, #fef2f2 0%, #fffbeb 52%, #ffe4e6 100%)",
+        orb1: "rgba(220, 38, 38, 0.30)", orb2: "rgba(234, 179, 8, 0.38)",
+        header: "linear-gradient(135deg, #7f1d1d 0%, #b91c1c 55%, #ca8a04 100%)",
+        headerGlass: "rgba(127, 29, 29, 0.70)", accA: "#fde047", accB: "#fca5a5", colors: ["#facc15", "#ef4444", "#f97316", "#fde047"]
+      },
+      sep2: {
+        name: "🇻🇳 Quốc Khánh 2/9", badge: "🇻🇳 Quốc Khánh Việt Nam 2/9", video: "2-9.mp4", effect: "fireworks", sceneKey: "national",
+        bg: "linear-gradient(135deg, #fef2f2 0%, #fffbeb 52%, #ffe4e6 100%)",
+        orb1: "rgba(220, 38, 38, 0.30)", orb2: "rgba(234, 179, 8, 0.38)",
+        header: "linear-gradient(135deg, #7f1d1d 0%, #dc2626 52%, #ca8a04 100%)",
+        headerGlass: "rgba(127, 29, 29, 0.70)", accA: "#fde047", accB: "#fca5a5", colors: ["#facc15", "#ef4444", "#fde047"]
+      },
+      midautumn: {
+        name: "🏮 Tết Trung Thu", badge: "🏮 Tết Trung Thu (15/8 ÂL)", video: "trung thu.mp4", effect: "lanterns", sceneKey: "midautumn",
+        bg: "linear-gradient(135deg, #eef2ff 0%, #fef9c3 52%, #f3e8ff 100%)",
+        orb1: "rgba(99, 102, 241, 0.34)", orb2: "rgba(245, 158, 11, 0.36)",
+        header: "linear-gradient(135deg, #1e1b4b 0%, #3730a3 55%, #b45309 100%)",
+        headerGlass: "rgba(30, 27, 75, 0.70)", accA: "#fde047", accB: "#c4b5fd", colors: ["#f59e0b", "#ef4444", "#fde047", "#fb923c"]
+      },
+      women: {
+        name: "💐 Phụ Nữ VN (20/10)", badge: "💐 Chào mừng 20/10 Phụ Nữ Việt Nam", video: "20-10.mp4", effect: "petals", sceneKey: "spring",
+        bg: "linear-gradient(135deg, #fdf2f8 0%, #fce7f3 50%, #fff1f2 100%)",
+        orb1: "rgba(236, 72, 153, 0.34)", orb2: "rgba(168, 85, 247, 0.28)",
+        header: "linear-gradient(135deg, #831843 0%, #db2777 52%, #7e22ce 100%)",
+        headerGlass: "rgba(131, 24, 67, 0.70)", accA: "#fbcfe8", accB: "#fde047", colors: ["#ec4899", "#f472b6", "#f43f5e", "#c084fc"]
+      },
+      teacher: {
+        name: "📚 Nhà Giáo VN (20/11)", badge: "📚 Chào mừng 20/11 Nhà Giáo Việt Nam", video: "20-11.mp4", effect: "leaves", sceneKey: "autumn",
+        bg: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 50%, #eff6ff 100%)",
+        orb1: "rgba(217, 119, 6, 0.34)", orb2: "rgba(37, 99, 235, 0.28)",
+        header: "linear-gradient(135deg, #1e3a8a 0%, #2563eb 48%, #b45309 100%)",
+        headerGlass: "rgba(30, 58, 138, 0.70)", accA: "#fde68a", accB: "#93c5fd", colors: ["#f59e0b", "#fbbf24", "#60a5fa", "#f43f5e"]
+      },
+      christmas: {
+        name: "🎄 Giáng Sinh", badge: "🎄 Giáng Sinh An Lành", video: "giáng sinh.mp4", effect: "xmas", sceneKey: "christmas",
+        bg: "linear-gradient(135deg, #ecfdf5 0%, #fef2f2 50%, #eff6ff 100%)",
+        orb1: "rgba(16, 185, 129, 0.32)", orb2: "rgba(239, 68, 68, 0.28)",
+        header: "linear-gradient(135deg, #064e3b 0%, #15803d 48%, #b91c1c 100%)",
+        headerGlass: "rgba(6, 78, 59, 0.70)", accA: "#fde047", accB: "#86efac", colors: ["#ef4444", "#22c55e", "#facc15", "#ffffff"]
+      }
+    };
+
+    function resolveAutoSeasonTheme(now = new Date()) {
+      const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const mmdd = iso.slice(5);
+      const tetWin = [["2025-01-25", "2025-02-05"], ["2026-02-14", "2026-02-24"], ["2027-02-03", "2027-02-13"], ["2028-01-23", "2028-02-02"], ["2029-02-10", "2029-02-20"], ["2030-01-31", "2030-02-10"]];
+      if (tetWin.some(([a, b]) => iso >= a && iso <= b)) return "tet";
+      const hungWin = [["2025-04-06", "2025-04-08"], ["2026-04-25", "2026-04-27"], ["2027-04-15", "2027-04-17"], ["2028-04-03", "2028-04-05"], ["2029-04-22", "2029-04-24"], ["2030-04-11", "2030-04-13"]];
+      if (hungWin.some(([a, b]) => iso >= a && iso <= b)) return "hungvuong";
+      const midWin = [["2025-10-03", "2025-10-07"], ["2026-09-22", "2026-09-26"], ["2027-09-12", "2027-09-16"], ["2028-09-30", "2028-10-04"], ["2029-09-19", "2029-09-23"], ["2030-09-09", "2030-09-13"]];
+      if (midWin.some(([a, b]) => iso >= a && iso <= b)) return "midautumn";
+      if (mmdd >= "12-30" || mmdd <= "01-03") return "newyear";
+      if (mmdd >= "04-28" && mmdd <= "05-03") return "april30";
+      if (mmdd >= "08-30" && mmdd <= "09-04") return "sep2";
+      if (mmdd >= "10-18" && mmdd <= "10-21") return "women";
+      if (mmdd >= "11-18" && mmdd <= "11-21") return "teacher";
+      if (mmdd >= "12-20" && mmdd <= "12-26") return "christmas";
+      const m = now.getMonth() + 1;
+      if (m >= 2 && m <= 4) return "spring";
+      if (m >= 5 && m <= 7) return "summer";
+      if (m >= 8 && m <= 10) return "autumn";
+      return "winter";
+    }
+
+    let __seasonRaf = 0, __activeThemeKey = "winter";
+    function initThemeEngine() {
+      initSoundPref();
+      let saved = "auto";
+      try { saved = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) {}
+      if (saved !== "auto" && !SEASON_THEMES[saved]) saved = "auto";
+      const sel = document.getElementById("themeModeSelect");
+      if (sel) sel.value = saved;
+      applySeasonTheme(saved);
+    }
+
+    function initSoundPref() {
+      try {
+        const s = localStorage.getItem(SOUND_KEY);
+        __wantSound = s === null ? true : s === "1";
+      } catch (e) { __wantSound = true; }
+      updateSoundBtnUI();
+    }
+
+    function updateSoundBtnUI() {
+      const vid = document.getElementById("bgVideo"), btn = document.getElementById("btnToggleBgSound");
+      if (!btn) return;
+      if (__wantSound && vid && vid.muted) {
+        btn.textContent = "🔇 Bấm để bật tiếng";
+        btn.style.background = "rgba(251, 191, 36, 0.36)";
+        btn.style.borderColor = "rgba(253, 224, 71, 0.85)";
+      } else if (__wantSound) {
+        btn.textContent = "🔊 Âm thanh: Bật";
+        btn.style.background = "";
+        btn.style.borderColor = "";
+      } else {
+        btn.textContent = "🔇 Âm thanh: Tắt";
+        btn.style.background = "";
+        btn.style.borderColor = "";
+      }
+    }
+
+    function bindFirstGestureUnmute() {
+      if (window.__gestureUnmuteBound) return;
+      window.__gestureUnmuteBound = true;
+      const unlock = (e) => {
+        if (e && e.target && e.target.closest && e.target.closest("#btnToggleBgSound")) return;
+        const vid = document.getElementById("bgVideo");
+        if (vid && __wantSound && vid.muted) {
+          vid.muted = false;
+          vid.volume = 0.7;
+          vid.play().catch(() => {});
+          updateSoundBtnUI();
+        }
+        if (!vid || !vid.muted || !__wantSound) {
+          ["pointerdown", "keydown", "click"].forEach((ev) => document.removeEventListener(ev, unlock, true));
+          window.__gestureUnmuteBound = false;
+        }
+      };
+      ["pointerdown", "keydown", "click"].forEach((ev) => document.addEventListener(ev, unlock, true));
+    }
+
+    function tryPlayWithSound(vid) {
+      if (!vid) return;
+      vid.volume = 0.7;
+      vid.muted = !__wantSound;
+      const p = vid.play();
+      if (p && p.then) {
+        p.then(() => {
+          updateSoundBtnUI();
+          if (__wantSound && vid.muted) bindFirstGestureUnmute();
+        }).catch(() => {
+          vid.muted = true;
+          vid.play().catch(() => {});
+          updateSoundBtnUI();
+          if (__wantSound) bindFirstGestureUnmute();
+        });
+      } else {
+        updateSoundBtnUI();
+      }
+    }
+
+    function toggleBgVideoSound() {
+      const vid = document.getElementById("bgVideo");
+      if (__wantSound && vid && vid.muted) {
+        vid.muted = false;
+        vid.volume = 0.7;
+        vid.play().catch(() => {});
+      } else {
+        __wantSound = !__wantSound;
+        try { localStorage.setItem(SOUND_KEY, __wantSound ? "1" : "0"); } catch (e) {}
+        if (vid) {
+          vid.muted = !__wantSound;
+          vid.volume = 0.7;
+          if (__wantSound && vid.paused) vid.play().catch(() => {});
+        }
+      }
+      updateSoundBtnUI();
+    }
+
+    function onThemeModeChange(mode) {
+      try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+      applySeasonTheme(mode);
+    }
+
+    function buildSeasonalSceneSvg(key, pfx) {
+      const gid = `${pfx}gSky`, gidSun = `${pfx}gSun`, gidMoon = `${pfx}gMoon`;
+      const cloud = (x, y, s, col = "rgba(255,255,255,0.78)") =>
+        `<g class="sc-drift" transform="translate(${x},${y}) scale(${s})"><path d="M0,18 C0,8 9,0 20,0 C28,0 35,4 39,10 C42,8 46,7 50,7 C59,7 66,14 66,22 L0,22 Z" fill="${col}"/></g>`;
+      const bird = (x, y, s, col = "#334155") =>
+        `<path d="M${x},${y} q${8*s},${-6*s} ${14*s},0 q${6*s},${-6*s} ${14*s},0" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+      const lantern = (x, y, r, col = "#dc2626", txt = "#fde047") =>
+        `<g class="sc-bob" transform="translate(${x},${y})"><line x1="0" y1="${-r*1.5}" x2="0" y2="${-r*0.7}" stroke="#78350f" stroke-width="1.5"/><ellipse cx="0" cy="0" rx="${r}" ry="${r*1.12}" fill="${col}" stroke="#fbbf24" stroke-width="1.2"/><line x1="${-r*0.7}" y1="0" x2="${r*0.7}" y2="0" stroke="${txt}" stroke-width="1" opacity="0.85"/><rect x="${-r*0.35}" y="${r*1.02}" width="${r*0.7}" height="3" rx="1" fill="${txt}"/><line x1="0" y1="${r*1.12}" x2="0" y2="${r*1.7}" stroke="${txt}" stroke-width="1.5"/></g>`;
+      const treeBlossom = (x, y, s, cols, trunk = "#5c3a21", cls = "sc-sway") =>
+        `<g class="${cls}" transform="translate(${x},${y}) scale(${s})"><path d="M-8,0 C-7,-32 -4,-58 2,-76 L10,-74 C6,-54 6,-30 9,0 Z" fill="${trunk}"/><path d="M2,-48 Q-24,-62 -36,-76 M4,-58 Q28,-70 40,-80" stroke="${trunk}" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="-34" cy="-78" r="22" fill="${cols[0]}" opacity="0.92"/><circle cx="-12" cy="-94" r="25" fill="${cols[1]}" opacity="0.95"/><circle cx="18" cy="-90" r="24" fill="${cols[0]}" opacity="0.94"/><circle cx="38" cy="-76" r="20" fill="${cols[2] || cols[1]}" opacity="0.9"/><circle cx="2" cy="-74" r="22" fill="${cols[2] || cols[0]}" opacity="0.9"/></g>`;
+      const pine = (x, y, s, col, snow = false, cls = "sc-sway-slow") =>
+        `<g class="${cls}" transform="translate(${x},${y}) scale(${s})"><rect x="-5" y="-18" width="10" height="18" fill="#5c3a21"/><polygon points="0,-96 -28,-54 28,-54" fill="${col}"/><polygon points="0,-72 -34,-30 34,-30" fill="${col}"/><polygon points="0,-46 -40,-12 40,-12" fill="${col}"/>${snow ? `<polygon points="0,-96 -14,-74 14,-74" fill="#f8fafc"/><path d="M-19,-54 Q0,-48 19,-54 L14,-61 Q0,-56 -14,-61 Z" fill="#f8fafc"/><path d="M-24,-30 Q0,-23 24,-30 L18,-37 Q0,-31 -18,-37 Z" fill="#f8fafc"/>` : ""}</g>`;
+      const palm = (x, y, s, flip = 1, cls = "sc-sway") =>
+        `<g class="${cls}" transform="translate(${x},${y}) scale(${s * flip},${s})"><path d="M-5,0 Q8,-45 22,-88 L28,-86 Q15,-43 4,0 Z" fill="#78350f"/><g transform="translate(24,-88)" fill="#16a34a"><path d="M0,0 Q-28,-16 -46,4 Q-22,-4 0,0 Z"/><path d="M0,0 Q-18,-30 -38,-24 Q-16,-14 0,0 Z"/><path d="M0,0 Q18,-32 42,-20 Q16,-14 0,0 Z"/><path d="M0,0 Q34,-12 48,10 Q22,-2 0,0 Z"/><path d="M0,0 Q20,16 32,34 Q12,14 0,0 Z"/></g></g>`;
+      const person = (x, y, s, topCol, botCol, headAcc = "", cls = "sc-bob") =>
+        `<g class="${cls}" transform="translate(${x},${y}) scale(${s})"><circle cx="0" cy="-46" r="7.5" fill="#fed7aa"/><path d="M-8,-48 Q0,-57 8,-48 Z" fill="#1e293b"/>${headAcc}<path d="M-8,-37 L8,-37 L11,-15 L-11,-15 Z" fill="${topCol}" rx="3"/><line x1="-4" y1="-15" x2="-6" y2="0" stroke="${botCol}" stroke-width="4.5" stroke-linecap="round"/><line x1="4" y1="-15" x2="7" y2="0" stroke="${botCol}" stroke-width="4.5" stroke-linecap="round"/></g>`;
+      const aoDai = (x, y, dressCol, pantsCol = "#ffffff", hat = false, cls = "sc-bob") =>
+        `<g class="${cls}" transform="translate(${x},${y})"><circle cx="0" cy="-50" r="7" fill="#fed7aa"/><path d="M-7,-52 Q0,-60 7,-52 Z" fill="#1e293b"/>${hat ? `<polygon points="0,-66 -15,-52 15,-52" fill="#fde68a" stroke="#d97706" stroke-width="1"/>` : ""}<path d="M-7,-41 L7,-41 L12,-9 L3,-9 L0,-24 L-3,-9 L-12,-9 Z" fill="${dressCol}"/><line x1="-4" y1="-9" x2="-4" y2="0" stroke="${pantsCol}" stroke-width="3.5" stroke-linecap="round"/><line x1="4" y1="-9" x2="5" y2="0" stroke="${pantsCol}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+      const star = (x, y, r, col = "#fde047", cls = "sc-twinkle") =>
+        `<polygon class="${cls}" points="0,${-r} ${r*0.29},${-r*0.3} ${r},${-r*0.3} ${r*0.42},${r*0.18} ${r*0.62},${r*0.85} 0,${r*0.42} ${-r*0.62},${r*0.85} ${-r*0.42},${r*0.18} ${-r},${-r*0.3} ${-r*0.29},${-r*0.3}" transform="translate(${x},${y})" fill="${col}"/>`;
+      const snowman = (x, y, s = 1) =>
+        `<g class="sc-bob" transform="translate(${x},${y}) scale(${s})"><circle cx="0" cy="-16" r="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/><circle cx="0" cy="-38" r="11.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/><rect x="-12" y="-30" width="24" height="5" rx="2.5" fill="#ef4444"/><rect x="-8" y="-56" width="16" height="9" rx="2" fill="#1e293b"/><line x1="-13" y1="-47" x2="13" y2="-47" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/><circle cx="-4" cy="-40" r="1.4" fill="#0f172a"/><circle cx="4" cy="-40" r="1.4" fill="#0f172a"/><polygon points="0,-38 9,-36 0,-34" fill="#f97316"/></g>`;
+      const firework = (x, y, r, col1, col2) =>
+        `<g class="sc-twinkle" transform="translate(${x},${y})">${Array.from({ length: 12 }, (_, k) => `<line x1="0" y1="0" x2="${Math.cos(k*Math.PI/6)*r}" y2="${Math.sin(k*Math.PI/6)*r}" stroke="${k % 2 ? col1 : col2}" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/>`).join("")}<circle cx="0" cy="0" r="3" fill="${col1}"/></g>`;
+
+      const scenes = {
+        spring: {
+          sky: ["#fce7f3", "#ecfdf5", "#e0f2fe"],
+          caption: "🌸 Du Xuân • Vườn Đào Mai & Áo Dài truyền thống",
+          body: () => `
+            <circle cx="1220" cy="48" r="30" fill="url(#${gidSun})" opacity="0.9"/>
+            ${cloud(180, 24, 1.1)} ${cloud(680, 18, 0.9)} ${cloud(1020, 32, 0.85)}
+            <g class="sc-drift">${bird(480, 44, 0.9, "#475569")}${bird(525, 56, 0.7, "#475569")}${bird(840, 38, 0.8, "#475569")}</g>
+            <path d="M0,185 Q280,120 620,168 T1200,152 T1440,175 L1440,220 L0,220 Z" fill="#bbf7d0"/>
+            <path d="M0,192 Q410,155 860,188 T1440,176 L1440,220 L0,220 Z" fill="#86efac"/>
+            <path d="M0,206 Q360,190 740,206 T1440,198 L1440,220 L0,220 Z" fill="#22c55e" opacity="0.65"/>
+            ${treeBlossom(125, 206, 1.18, ["#f9a8d4", "#f472b6", "#fbcfe8"])}
+            ${treeBlossom(245, 210, 0.78, ["#fbcfe8", "#f472b6", "#fda4af"], "#6b4423", "sc-sway-slow")}
+            ${treeBlossom(1190, 206, 1.12, ["#fde047", "#facc15", "#86efac"], "#5c3a21", "sc-sway-slow")}
+            ${treeBlossom(1335, 208, 0.9, ["#f472b6", "#fbcfe8", "#fda4af"])}
+            ${aoDai(355, 210, "#ec4899", "#ffffff", true)}
+            ${aoDai(405, 210, "#2563eb", "#f8fafc", false, "sc-bob")}
+            ${person(1085, 211, 0.76, "#fbbf24", "#0284c7", "", "sc-bob")}
+            <line x1="1095" y1="184" x2="1120" y2="160" stroke="#78350f" stroke-width="1.5"/>
+            <circle cx="1122" cy="158" r="7" fill="#fb7185" class="sc-twinkle"/>
+          `
+        },
+        summer: {
+          sky: ["#bae6fd", "#fef9c3", "#e0f2fe"],
+          caption: "☀️ Mùa Hạ • Biển xanh nắng vàng, Rặng dừa & Thả diều",
+          body: () => `
+            <circle cx="1260" cy="48" r="32" fill="url(#${gidSun})"/>
+            ${cloud(140, 22, 1.05)} ${cloud(560, 26, 0.9)} ${cloud(920, 20, 0.85)}
+            <path d="M0,158 Q240,148 480,158 T960,158 T1440,158 L1440,220 L0,220 Z" fill="#0284c7" opacity="0.85"/>
+            <path d="M0,172 Q260,162 520,172 T1040,172 T1440,170 L1440,220 L0,220 Z" fill="#38bdf8" opacity="0.72"/>
+            <g class="sc-drift" transform="translate(650,156)"><polygon points="0,0 44,0 34,11 8,11" fill="#9a3412"/><polygon points="20,-2 20,-34 40,-10" fill="#ffffff"/><polygon points="18,-2 18,-26 4,-8" fill="#fef08a"/></g>
+            <path d="M0,188 Q360,172 780,192 T1440,180 L1440,220 L0,220 Z" fill="#fde68a"/>
+            <path d="M0,202 Q420,192 920,204 T1440,196 L1440,220 L0,220 Z" fill="#fcd34d"/>
+            ${palm(115, 208, 1.05, 1)} ${palm(210, 212, 0.85, 1, "sc-sway-slow")}
+            ${treeBlossom(1320, 206, 1.1, ["#ef4444", "#f97316", "#22c55e"])}
+            <g transform="translate(340,206)"><line x1="0" y1="0" x2="0" y2="-46" stroke="#78350f" stroke-width="2.5"/><path d="M-30,-42 Q0,-64 30,-42 Z" fill="#ef4444"/><path d="M-12,-42 Q0,-62 12,-42 Z" fill="#ffffff"/></g>
+            ${person(460, 212, 0.92, "#06b6d4", "#1d4ed8")} ${person(505, 212, 0.88, "#f43f5e", "#f59e0b")}
+            ${person(960, 212, 0.78, "#f59e0b", "#0f172a")}
+            <path d="M968,182 Q920,130 875,66" stroke="#475569" stroke-width="1" fill="none" stroke-dasharray="3 2"/>
+            <polygon class="sc-bob" points="875,44 892,62 875,86 858,62" fill="#f43f5e" stroke="#fde047" stroke-width="1.5"/>
+          `
+        },
+        autumn: {
+          sky: ["#fef3c7", "#ffedd5", "#fde68a"],
+          caption: "🍂 Mùa Thu Hà Nội • Hàng cây lá vàng, Hồ Gươm & Xe đạp",
+          body: () => `
+            <circle cx="720" cy="64" r="36" fill="url(#${gidSun})" opacity="0.82"/>
+            ${cloud(190, 24, 1, "rgba(255,247,237,0.82)")} ${cloud(1080, 28, 0.9, "rgba(255,247,237,0.78)")}
+            <path d="M0,162 Q340,134 720,152 T1440,148 L1440,220 L0,220 Z" fill="#fdba74" opacity="0.45"/>
+            <rect x="0" y="166" width="1440" height="32" fill="#38bdf8" opacity="0.28"/>
+            <path d="M635,172 Q720,138 805,172" stroke="#dc2626" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <path d="M655,172 L655,158 M690,162 L690,148 M720,156 L720,143 M750,162 L750,148 M785,172 L785,158" stroke="#b91c1c" stroke-width="3"/>
+            <g transform="translate(520,166)" fill="#9a3412" opacity="0.72"><rect x="-14" y="-20" width="28" height="20"/><rect x="-10" y="-32" width="20" height="12"/><polygon points="-13,-32 0,-42 13,-32"/></g>
+            <path d="M0,192 L1440,192 L1440,220 L0,220 Z" fill="#d97706" opacity="0.32"/>
+            <path d="M0,204 L1440,204 L1440,220 L0,220 Z" fill="#b45309" opacity="0.45"/>
+            ${treeBlossom(118, 206, 1.15, ["#f59e0b", "#ea580c", "#fbbf24"])}
+            ${treeBlossom(340, 206, 0.88, ["#fbbf24", "#d97706", "#f97316"], "#5c3a21", "sc-sway-slow")}
+            ${treeBlossom(1145, 206, 0.95, ["#f59e0b", "#dc2626", "#fbbf24"], "#5c3a21", "sc-sway-slow")}
+            ${treeBlossom(1310, 206, 1.15, ["#ea580c", "#f59e0b", "#fcd34d"])}
+            <g class="sc-bob" transform="translate(245,212)"><circle cx="-16" cy="-10" r="10" fill="none" stroke="#1e293b" stroke-width="2.5"/><circle cx="16" cy="-10" r="10" fill="none" stroke="#1e293b" stroke-width="2.5"/><path d="M-16,-10 L0,-24 L16,-10 L-2,-10 Z" fill="none" stroke="#dc2626" stroke-width="2.2"/><circle cx="-3" cy="-42" r="6.5" fill="#fed7aa"/><path d="M-8,-35 L5,-35 L3,-22 L-9,-22 Z" fill="#f59e0b"/></g>
+            ${aoDai(1025, 210, "#f59e0b", "#ffffff")} ${person(1068, 210, 0.94, "#7c2d12", "#1e293b")}
+          `
+        },
+        winter: {
+          sky: ["#bae6fd", "#e0e7ff", "#f8fafc"],
+          caption: "❄️ Mùa Đông • Rừng thông tuyết trắng, Ngôi nhà ấm & Người tuyết",
+          body: () => `
+            <path d="M1190,26 A22,22 0 1,0 1218,56 A17,17 0 1,1 1190,26 Z" fill="#fde68a"/>
+            ${star(140, 32, 6, "#fef08a")} ${star(460, 24, 5, "#bae6fd")} ${star(910, 36, 6, "#fef08a")} ${star(1110, 22, 5, "#ffffff")}
+            <path d="M0,165 L180,104 L360,152 L540,94 L760,158 L1010,102 L1240,148 L1440,115 L1440,220 L0,220 Z" fill="#cbd5e1" opacity="0.55"/>
+            <path d="M0,185 Q360,155 740,182 T1440,174 L1440,220 L0,220 Z" fill="#e2e8f0"/>
+            <path d="M0,198 Q450,184 960,202 T1440,192 L1440,220 L0,220 Z" fill="#ffffff"/>
+            ${pine(85, 206, 1.05, "#1e3a5f", true)} ${pine(165, 208, 0.82, "#334155", true, "sc-sway")} ${pine(1210, 206, 0.95, "#1e3a5f", true)} ${pine(1320, 208, 1.15, "#0f172a", true, "sc-sway")}
+            <g transform="translate(335,204)"><rect x="-42" y="-42" width="84" height="42" rx="3" fill="#9a3412"/><rect x="18" y="-66" width="12" height="24" fill="#475569"/><circle cx="24" cy="-74" r="5" fill="#e2e8f0" class="sc-smoke"/><circle cx="32" cy="-84" r="6" fill="#cbd5e1" class="sc-smoke"/><polygon points="-50,-40 0,-74 50,-40" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><rect x="-26" y="-28" width="16" height="16" rx="2" fill="#fde047"/><rect x="10" y="-28" width="16" height="28" rx="2" fill="#451a03"/></g>
+            ${snowman(1035, 210, 1.05)}
+            ${person(975, 212, 0.85, "#2563eb", "#0f172a")} ${person(1095, 212, 0.82, "#ec4899", "#1e293b")}
+            ${person(495, 212, 0.94, "#0284c7", "#334155")}
+          `
+        },
+        tet: {
+          sky: ["#ffe4e6", "#fef3c7", "#ffedd5"],
+          caption: "🧧 Tết Nguyên Đán • Hoa Mai Đào, Đèn Lồng, Áo Dài & Múa Lân",
+          body: () => `
+            ${firework(280, 48, 28, "#ef4444", "#facc15")} ${firework(1120, 42, 32, "#facc15", "#fb7185")} ${firework(720, 32, 22, "#f97316", "#fde047")}
+            <path d="M0,188 Q360,162 720,178 T1440,176 L1440,220 L0,220 Z" fill="#fef08a" opacity="0.6"/>
+            <path d="M0,200 Q480,188 960,200 T1440,196 L1440,220 L0,220 Z" fill="#fb7185" opacity="0.25"/>
+            <g transform="translate(720,204)"><rect x="-85" y="-56" width="170" height="56" fill="#991b1b"/><rect x="-32" y="-38" width="64" height="38" rx="28" fill="#fef3c7"/><path d="M-108,-54 Q0,-92 108,-54 L94,-74 Q0,-102 -94,-74 Z" fill="#b91c1c" stroke="#facc15" stroke-width="2"/><rect x="-78" y="-50" width="12" height="38" fill="#dc2626" stroke="#fde047"/><rect x="66" y="-50" width="12" height="38" fill="#dc2626" stroke="#fde047"/></g>
+            ${lantern(632, 162, 11)} ${lantern(808, 162, 11)}
+            ${treeBlossom(135, 206, 1.2, ["#facc15", "#fde047", "#f59e0b"])}
+            ${treeBlossom(1290, 206, 1.2, ["#f43f5e", "#fb7185", "#fda4af"], "#5c3a21", "sc-sway-slow")}
+            ${aoDai(295, 210, "#dc2626", "#fef08a", true)} ${aoDai(345, 210, "#eab308", "#ffffff")} ${aoDai(392, 210, "#ec4899", "#ffffff", false)}
+            <g class="sc-bob" transform="translate(1065,208)"><ellipse cx="0" cy="-22" rx="24" ry="18" fill="#dc2626" stroke="#facc15" stroke-width="2.5"/><circle cx="-10" cy="-26" r="5" fill="#ffffff"/><circle cx="10" cy="-26" r="5" fill="#ffffff"/><path d="M-20,-10 Q0,2 20,-10 L16,4 L-16,4 Z" fill="#facc15"/></g>
+            ${person(1125, 210, 0.85, "#ef4444", "#facc15")}
+          `
+        },
+        national: {
+          sky: ["#fee2e2", "#fef3c7", "#ffedd5"],
+          caption: "🇻🇳 Đại Lễ 30/4 & Quốc Khánh 2/9 • Cờ Đỏ Sao Vàng & Pháo Hoa",
+          body: () => `
+            <circle cx="240" cy="50" r="34" fill="url(#${gidSun})" opacity="0.88"/>
+            ${firework(980, 44, 30, "#ef4444", "#facc15")} ${firework(1220, 56, 26, "#facc15", "#f97316")}
+            <path d="M0,186 Q360,164 720,180 T1440,176 L1440,220 L0,220 Z" fill="#86efac"/>
+            <path d="M0,202 L1440,202 L1440,220 L0,220 Z" fill="#cbd5e1"/>
+            <g transform="translate(720,202)"><rect x="-110" y="-22" width="220" height="22" fill="#94a3b8"/><rect x="-70" y="-44" width="140" height="22" fill="#cbd5e1"/><line x1="0" y1="-44" x2="0" y2="-165" stroke="#475569" stroke-width="4.5"/><g class="sc-flag" transform="translate(2,-162)"><rect x="0" y="0" width="76" height="48" rx="2" fill="#da251d"/>${star(38, 24, 14, "#ffff00", "")}</g></g>
+            ${treeBlossom(115, 206, 1.1, ["#22c55e", "#16a34a", "#4ade80"])}
+            ${treeBlossom(235, 206, 0.9, ["#16a34a", "#4ade80", "#86efac"], "#5c3a21", "sc-sway-slow")}
+            ${treeBlossom(1220, 206, 0.95, ["#22c55e", "#16a34a", "#ef4444"], "#5c3a21", "sc-sway-slow")}
+            ${treeBlossom(1335, 206, 1.12, ["#16a34a", "#22c55e", "#4ade80"])}
+            ${person(350, 210, 0.95, "#da251d", "#1e293b")} ${aoDai(405, 210, "#dc2626", "#ffffff")}
+            ${person(980, 210, 0.92, "#2563eb", "#0f172a")} ${person(1030, 210, 0.78, "#facc15", "#dc2626")}
+            <line x1="362" y1="184" x2="368" y2="152" stroke="#78350f" stroke-width="2"/><rect x="368" y="152" width="20" height="13" fill="#da251d" class="sc-flag"/>
+          `
+        },
+        midautumn: {
+          sky: ["#c7d2fe", "#fef3c7", "#ddd6fe"],
+          caption: "🏮 Tết Trung Thu • Trăng Rằm, Cây Đa & Đèn Ông Sao",
+          body: () => `
+            <circle cx="1060" cy="58" r="42" fill="url(#${gidMoon})"/>
+            ${star(180, 30, 6, "#fde047")} ${star(480, 22, 5, "#fde68a")} ${star(820, 34, 6, "#ffffff")} ${star(1290, 28, 5, "#fde047")}
+            ${lantern(380, 54, 9, "#f59e0b")} ${lantern(860, 62, 10, "#ef4444")} ${lantern(1250, 56, 8, "#f59e0b")}
+            <path d="M0,180 Q360,148 760,175 T1440,168 L1440,220 L0,220 Z" fill="#4f46e5" opacity="0.24"/>
+            <path d="M0,192 Q420,176 920,194 T1440,186 L1440,220 L0,220 Z" fill="#312e81" opacity="0.34"/>
+            ${treeBlossom(150, 206, 1.35, ["#047857", "#065f46", "#10b981"], "#451a03")}
+            <g class="sc-sway-slow" transform="translate(1320,206)"><path d="M0,0 Q-6,-55 -14,-105 M14,0 Q18,-62 12,-115 M28,0 Q36,-48 34,-94" stroke="#15803d" stroke-width="4" fill="none"/></g>
+            ${person(470, 210, 0.8, "#f59e0b", "#1e293b")}
+            ${person(545, 210, 0.76, "#ef4444", "#0f172a")}
+            ${person(620, 210, 0.82, "#6366f1", "#1e293b")}
+            <line x1="482" y1="184" x2="496" y2="156" stroke="#78350f" stroke-width="1.5"/>
+            <g transform="translate(498,150)" class="sc-bob"><circle cx="0" cy="0" r="11" fill="#fde047" opacity="0.35"/>${star(0, 0, 10, "#ef4444", "")}${star(0, 0, 5, "#fde047", "")}</g>
+            <line x1="556" y1="184" x2="572" y2="160" stroke="#78350f" stroke-width="1.5"/>
+            <ellipse cx="576" cy="158" rx="11" ry="6.5" fill="#f97316" class="sc-bob"/>
+          `
+        },
+        christmas: {
+          sky: ["#d1fae5", "#fee2e2", "#e0f2fe"],
+          caption: "🎄 Giáng Sinh • Cây Thông Noel, Ông Già Noel & Người Tuyết",
+          body: () => `
+            ${cloud(260, 24, 0.95)} ${cloud(760, 22, 0.85)}
+            <g class="sc-drift" transform="translate(520,44)">
+              <path d="M0,12 L34,12 L42,2 L-6,2 Z" fill="#dc2626" stroke="#facc15" stroke-width="1.5"/>
+              <circle cx="14" cy="-4" r="6" fill="#dc2626"/><circle cx="14" cy="-9" r="3.5" fill="#fed7aa"/>
+              <line x1="40" y1="8" x2="72" y2="6" stroke="#facc15" stroke-width="1.2"/>
+              <ellipse cx="80" cy="6" rx="9" ry="5" fill="#92400e"/><circle cx="88" cy="1" r="3.5" fill="#92400e"/>
+            </g>
+            <path d="M0,184 Q360,158 760,180 T1440,174 L1440,220 L0,220 Z" fill="#bbf7d0" opacity="0.6"/>
+            <path d="M0,198 Q450,184 960,200 T1440,192 L1440,220 L0,220 Z" fill="#ffffff"/>
+            ${pine(105, 206, 1.0, "#14532d", true)} ${pine(190, 208, 0.82, "#166534", true, "sc-sway")}
+            <g transform="translate(310,204)"><rect x="-38" y="-38" width="76" height="38" rx="3" fill="#b91c1c"/><polygon points="-46,-36 0,-66 46,-36" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><rect x="-22" y="-26" width="14" height="14" fill="#fde047"/><rect x="8" y="-26" width="14" height="26" fill="#451a03"/></g>
+            <g transform="translate(1155,208)" class="sc-sway-slow">
+              <rect x="-8" y="-22" width="16" height="22" fill="#5c3a21"/>
+              <polygon points="0,-134 -36,-76 36,-76" fill="#15803d"/>
+              <polygon points="0,-102 -46,-46 46,-46" fill="#166534"/>
+              <polygon points="0,-68 -56,-16 56,-16" fill="#14532d"/>
+              ${star(0, -140, 11, "#facc15")}
+              <circle cx="-14" cy="-84" r="3.5" fill="#ef4444" class="sc-twinkle"/><circle cx="15" cy="-64" r="3.5" fill="#facc15" class="sc-twinkle"/><circle cx="-22" cy="-36" r="4" fill="#38bdf8" class="sc-twinkle"/><circle cx="20" cy="-28" r="4" fill="#ef4444" class="sc-twinkle"/>
+              <rect x="-42" y="-12" width="16" height="12" fill="#ef4444" stroke="#facc15"/><rect x="26" y="-14" width="18" height="14" fill="#3b82f6" stroke="#fde047"/>
+            </g>
+            ${snowman(975, 210, 1.0)} ${person(1035, 210, 0.82, "#dc2626", "#14532d")} ${person(1265, 210, 0.84, "#16a34a", "#0f172a")}
+          `
+        }
+      };
+      const sc = scenes[key] || scenes.winter;
+      return `<svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${sc.sky[0]}" stop-opacity="0.72"/>
+            <stop offset="55%" stop-color="${sc.sky[1]}" stop-opacity="0.52"/>
+            <stop offset="100%" stop-color="${sc.sky[2]}" stop-opacity="0.18"/>
+          </linearGradient>
+          <radialGradient id="${gidSun}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="65%" stop-color="#fbbf24" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="${gidMoon}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef9c3"/>
+            <stop offset="60%" stop-color="#fde047" stop-opacity="0.8"/>
+            <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="1440" height="220" fill="url(#${gid})"/>
+        ${sc.body()}
+      </svg>`;
+    }
+
+    function togglePanoramaScene() {
+      const card = document.getElementById("seasonPanoramaCard"), btn = document.getElementById("btnToggleScene");
+      if (!card) return;
+      const coll = card.classList.toggle("collapsed");
+      if (btn) btn.textContent = coll ? "▸ Hiện cảnh" : "▾ Thu gọn cảnh";
+    }
+
+    function setBgVideoSource(theme, isAuto) {
+      const vid = document.getElementById("bgVideo"), btn = document.getElementById("btnToggleBgVideo"), sndBtn = document.getElementById("btnToggleBgSound"), badge = document.getElementById("seasonLiveBadge");
+      if (!vid || !theme.video) return;
+      const src = "anh%20nen/" + encodeURIComponent(theme.video);
+      vid.onloadeddata = () => {
+        document.body.classList.add("video-bg-active");
+        if (btn) { btn.classList.remove("hidden"); btn.textContent = vid.paused ? "▶ Video" : "⏸ Video"; }
+        if (sndBtn) sndBtn.classList.remove("hidden");
+        updateSoundBtnUI();
+        if (badge) badge.textContent = `${theme.badge} • 🎬 ${theme.video}${isAuto ? " (Tự động)" : ""}`;
+        if (__seasonRaf) { cancelAnimationFrame(__seasonRaf); __seasonRaf = 0; }
+      };
+      vid.onerror = () => {
+        document.body.classList.remove("video-bg-active");
+        if (btn) btn.classList.add("hidden");
+        if (sndBtn) sndBtn.classList.add("hidden");
+        startSeasonCanvas(theme);
+      };
+      if (vid.getAttribute("data-file") !== theme.video) {
+        vid.setAttribute("data-file", theme.video);
+        vid.src = src;
+        vid.load();
+        tryPlayWithSound(vid);
+      }
+    }
+
+    function toggleBgVideoPlay() {
+      const vid = document.getElementById("bgVideo"), btn = document.getElementById("btnToggleBgVideo");
+      if (!vid) return;
+      if (vid.paused) { vid.play().catch(() => {}); if (btn) btn.textContent = "⏸ Video"; }
+      else { vid.pause(); if (btn) btn.textContent = "▶ Video"; }
+    }
+
+    function applySeasonTheme(mode) {
+      const key = mode === "auto" ? resolveAutoSeasonTheme() : (SEASON_THEMES[mode] ? mode : resolveAutoSeasonTheme());
+      const t = SEASON_THEMES[key];
+      __activeThemeKey = key;
+      const root = document.documentElement.style;
+      root.setProperty("--season-bg", t.bg);
+      root.setProperty("--season-orb1", t.orb1);
+      root.setProperty("--season-orb2", t.orb2);
+      root.setProperty("--season-header", t.header);
+      root.setProperty("--season-header-glass", t.headerGlass || t.header);
+      root.setProperty("--brand-accent-a", t.accA);
+      root.setProperty("--brand-accent-b", t.accB);
+      const badge = document.getElementById("seasonLiveBadge");
+      if (badge) badge.textContent = mode === "auto" ? `${t.badge} (Tự động)` : t.badge;
+      const cap = document.getElementById("seasonSceneCaption");
+      const scKey = t.sceneKey || key;
+      const capMap = {
+        spring: "🌸 Du Xuân • Vườn Đào Mai & Áo Dài truyền thống",
+        summer: "☀️ Mùa Hạ • Biển xanh nắng vàng, Rặng dừa & Thả diều",
+        autumn: "🍂 Mùa Thu Hà Nội • Hàng cây lá vàng, Hồ Gươm & Xe đạp",
+        winter: "❄️ Mùa Đông • Rừng thông tuyết trắng, Ngôi nhà ấm & Người tuyết",
+        tet: "🧧 Tết Nguyên Đán • Đình làng, Hoa Mai Đào & Múa Lân",
+        national: "🇻🇳 Đại Lễ Việt Nam • Cờ Đỏ Sao Vàng & Pháo Hoa",
+        midautumn: "🏮 Tết Trung Thu • Trăng Rằm, Cây Đa & Đèn Ông Sao",
+        christmas: "🎄 Giáng Sinh • Cây Thông Noel, Ông Già Noel & Người Tuyết"
+      };
+      if (cap) cap.textContent = capMap[scKey] || t.badge;
+      const topSvg = document.getElementById("seasonPanoramaSvg"), btmSvg = document.getElementById("seasonLandscape");
+      if (topSvg) topSvg.innerHTML = buildSeasonalSceneSvg(scKey, "top_");
+      if (btmSvg) btmSvg.innerHTML = buildSeasonalSceneSvg(scKey, "btm_");
+      startSeasonCanvas(t);
+      setBgVideoSource(t, mode === "auto");
+    }
+
+    function startSeasonCanvas(theme) {
+      const canvas = document.getElementById("seasonCanvas");
+      if (!canvas || !canvas.getContext) return;
+      if (__seasonRaf) { cancelAnimationFrame(__seasonRaf); __seasonRaf = 0; }
+      const ctx = canvas.getContext("2d");
+      let W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const resize = () => {
+        W = window.innerWidth || 1280; H = window.innerHeight || 720;
+        canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      if (!window.__seasonResizeBound) { window.__seasonResizeBound = true; window.addEventListener("resize", () => startSeasonCanvas(SEASON_THEMES[__activeThemeKey])); }
+
+      const eff = theme.effect, cols = theme.colors;
+      const count = eff === "lanterns" ? 16 : eff === "fireworks" ? 26 : 34;
+      const items = Array.from({ length: count }, (_, i) => mkParticle(i, true));
+      const bursts = [];
+
+      function mkParticle(i, randY) {
+        const up = eff === "lanterns" || eff === "sunbeams";
+        return {
+          x: Math.random() * W,
+          y: randY ? Math.random() * H : (up ? H + 25 : -25),
+          size: eff === "lanterns" ? (10 + Math.random() * 8) : (4 + Math.random() * 7),
+          vx: (Math.random() - 0.5) * (eff === "leaves" ? 1.1 : 0.65),
+          vy: up ? -(0.45 + Math.random() * 0.7) : (0.55 + Math.random() * 0.95),
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.03,
+          sway: Math.random() * Math.PI * 2,
+          color: cols[i % cols.length],
+          alpha: 0.42 + Math.random() * 0.42,
+          kind: i % 3
+        };
+      }
+
+      function spawnBurst() {
+        const cx = W * (0.12 + Math.random() * 0.76), cy = H * (0.12 + Math.random() * 0.42), col = cols[Math.floor(Math.random() * cols.length)];
+        const sparks = Array.from({ length: 14 }, (_, k) => {
+          const ang = (Math.PI * 2 * k) / 14 + Math.random() * 0.2, spd = 1.1 + Math.random() * 1.9;
+          return { x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, col };
+        });
+        bursts.push(...sparks);
+      }
+
+      function drawFlower(p, petals) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        for (let k = 0; k < petals; k++) {
+          ctx.rotate((Math.PI * 2) / petals);
+          ctx.beginPath(); ctx.ellipse(0, -p.size * 0.55, p.size * 0.34, p.size * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(0, 0, p.size * 0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawStar(x, y, r, color, alpha, rot) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath();
+        for (let i = 0; i < 10; i++) { const rad = i % 2 === 0 ? r : r * 0.44, a = (i * Math.PI) / 5 - Math.PI / 2; i === 0 ? ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      function drawSnow(p) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha;
+        if (p.kind === 0) {
+          ctx.strokeStyle = p.color === "#ffffff" ? "#7dd3fc" : p.color; ctx.lineWidth = 1.3;
+          for (let k = 0; k < 6; k++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, p.size); ctx.stroke(); }
+        } else {
+          ctx.fillStyle = p.color === "#ffffff" ? "#e0f2fe" : p.color;
+          ctx.beginPath(); ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let tick = 0;
+      function frame() {
+        tick++;
+        ctx.clearRect(0, 0, W, H);
+        if (eff === "sunbeams") {
+          const gr = ctx.createRadialGradient(W * 0.88, H * 0.08, 10, W * 0.88, H * 0.08, Math.max(W, H) * 0.55);
+          gr.addColorStop(0, "rgba(253, 224, 71, 0.24)"); gr.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+        }
+        if ((eff === "fireworks" || eff === "tet") && !reduced && tick % 95 === 20) spawnBurst();
+
+        for (let i = bursts.length - 1; i >= 0; i--) {
+          const sp = bursts[i];
+          sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.025; sp.life -= 0.018;
+          if (sp.life <= 0) { bursts.splice(i, 1); continue; }
+          ctx.save(); ctx.globalAlpha = sp.life * 0.78; ctx.fillStyle = sp.col;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+
+        items.forEach((p, idx) => {
+          if (!reduced) {
+            p.sway += 0.02;
+            p.x += p.vx + Math.sin(p.sway) * (eff === "leaves" ? 0.8 : 0.35);
+            p.y += p.vy;
+            p.rot += p.vRot;
+            const out = (eff === "lanterns" || eff === "sunbeams") ? p.y < -40 : p.y > H + 35;
+            if (out || p.x < -40 || p.x > W + 40) items[idx] = mkParticle(idx, false);
+          }
+          if (eff === "petals") {
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.ellipse(0, 0, p.size * 0.45, p.size * 0.85, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          } else if (eff === "leaves") {
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.quadraticCurveTo(p.size * 0.8, 0, 0, p.size); ctx.quadraticCurveTo(-p.size * 0.8, 0, 0, -p.size); ctx.fill(); ctx.restore();
+          } else if (eff === "snow") {
+            drawSnow(p);
+          } else if (eff === "sunbeams") {
+            ctx.save(); ctx.globalAlpha = p.alpha * 0.65; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.75, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          } else if (eff === "tet") {
+            p.kind === 0 ? drawFlower({ ...p, color: "#facc15" }, 5) : drawFlower({ ...p, color: "#fb7185" }, 5);
+          } else if (eff === "fireworks") {
+            drawStar(p.x, p.y, p.size * 0.72, p.color, p.alpha, p.rot);
+          } else if (eff === "lanterns") {
+            ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = p.alpha * 0.9;
+            const g = ctx.createRadialGradient(0, 0, 2, 0, 0, p.size * 1.4);
+            g.addColorStop(0, "rgba(253, 224, 71, 0.45)"); g.addColorStop(1, "rgba(253, 224, 71, 0)");
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.size * 1.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = p.color; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-p.size * 0.45, -p.size * 0.6, p.size * 0.9, p.size * 1.2, 5); else ctx.rect(-p.size * 0.45, -p.size * 0.6, p.size * 0.9, p.size * 1.2); ctx.fill();
+            ctx.fillStyle = "#fef08a"; ctx.fillRect(-p.size * 0.25, p.size * 0.52, p.size * 0.5, 2.5);
+            ctx.restore();
+          } else if (eff === "xmas") {
+            p.kind === 0 ? drawStar(p.x, p.y, p.size * 0.7, "#facc15", p.alpha, p.rot) : drawSnow(p);
+          }
+        });
+        if (!reduced) __seasonRaf = requestAnimationFrame(frame);
+      }
+      frame();
+    }
+  </script>
+</body>
+</html>
