@@ -901,8 +901,7 @@
           </select>
 
           <select id="chartHoursScope" class="filter-input" onchange="renderPersonChartsSection()">
-            <option value="all">Tính tất cả giờ đã chấm</option>
-            <option value="valid">Không tính phiếu bị từ chối</option>
+            <option value="valid" selected>Trừ phiếu không duyệt</option>
             <option value="approved">Chỉ tính giờ đã phê duyệt</option>
           </select>
         </div>
@@ -1544,7 +1543,7 @@
       else if (personChartPeriod === "month") labelEl.textContent = `Tháng trong Năm ${targetYear}`;
       else labelEl.textContent = "Theo các Năm";
 
-      const scoped = records.filter((r) => scope === "approved" ? r.status === "approved" : scope === "valid" ? r.status !== "rejected" : true);
+      const scoped = records.filter((r) => scope === "approved" ? r.status === "approved" : r.status !== "rejected");
       let timeline = [], periodRecords = [];
       if (personChartPeriod === "week") {
         const [yy, mm] = targetYM.split("-").map(Number);
