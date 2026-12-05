@@ -3409,6 +3409,27 @@
       t.forEach((id) => selectedIds.delete(id)); saveRecords(); if (changed.length) enqueueSync({ action: "upsertMany", records: changed }); renderAll();
       if (skippedSelf) showToast("Đã bỏ qua phiếu của bản thân hoặc người có quyền cao hơn!", "warning");
     }
+    function deleteOtItemsFromWebAndPendingSheet(items, successPendingMsg, successProcessedMsg) {
+      const list = Array.isArray(items) ? items.filter(Boolean) : [];
+      if (!list.length) return;
+      const pendingIds = list.filter((r) => !r.status || r.status === "pending").map((r) => r.id);
+      const processedIds = list.filter((r) => r.status && r.status !== "pending").map((r) => r.id);
+      const dropSet = new Set([...pendingIds, ...processedIds]);
+      if (processedIds.length) hideIdsOnWeb("ot", processedIds);
+      if (pendingIds.length) {
+        let hidChanged = false;
+        pendingIds.forEach((pid) => { if (hiddenOtIds.delete(String(pid))) hidChanged = true; });
+        if (hidChanged) syncHiddenIdsToCloud();
+        enqueueSync({ action: "deletePendingRecords", ids: pendingIds });
+      }
+      records = records.filter((x) => !dropSet.has(x.id));
+      dropSet.forEach((id) => selectedIds.delete(id));
+      saveRecords();
+      renderAll();
+      if (pendingIds.length && !processedIds.length) showToast(successPendingMsg || `Đã xoá ${pendingIds.length} phiếu chờ duyệt khỏi web và Google Sheet.`, "info");
+      else if (!pendingIds.length) showToast(successProcessedMsg || `Đã xoá ${processedIds.length} phiếu khỏi danh sách web (lịch sử vẫn lưu trên Google Sheet).`, "info");
+      else showToast(`Đã xoá hẳn ${pendingIds.length} phiếu chờ duyệt khỏi Google Sheet & ẩn ${processedIds.length} phiếu đã xử lý trên web.`, "info");
+    }
     function deleteRecord(id) {
       if (!guardDataWrite()) return;
       const r = records.find((x) => x.id === id); if (!r) return;
@@ -3416,20 +3437,26 @@
       if (!canDecide && (!isOwn || r.status !== "pending")) {
         showToast(isHigherRoleDoc(r) ? "Không thể xoá phiếu của người có quyền cao hơn!" : !isOwn ? `Bạn chỉ được xoá phiếu của chính mình (${currentUser.fullName})!` : "Phiếu đã duyệt/xử lý, không thể xoá!", "error"); return;
       }
-      if (!confirm(`Xoá phiếu của ${r.fullName} khỏi danh sách web?`)) return;
-      hideIdsOnWeb("ot", [id]);
-      records = records.filter((x) => x.id !== id); selectedIds.delete(id); saveRecords(); renderAll();
-      showToast("Đã xoá khỏi danh sách web.", "info");
+      const isPending = !r.status || r.status === "pending";
+      const askMsg = isPending
+        ? `Xoá phiếu chờ duyệt của ${r.fullName}? (Sẽ xoá hẳn khỏi web và Google Sheet)`
+        : `Xoá phiếu của ${r.fullName} khỏi danh sách web? (Dữ liệu đã xử lý vẫn giữ trên Google Sheet)`;
+      if (!confirm(askMsg)) return;
+      deleteOtItemsFromWebAndPendingSheet([r], `Đã xoá phiếu chờ duyệt của ${r.fullName} khỏi web và Google Sheet.`, "Đã xoá khỏi danh sách web.");
     }
     function bulkDelete() {
       if (!guardDataWrite() || !canApprove()) return;
       const v = new Set(getFilteredRecords().filter((r) => canApproveDoc(r) || (isOwnDoc(r) && r.status === "pending")).map((r) => r.id));
-      const t = new Set([...selectedIds].filter((id) => v.has(id)));
-      if (!t.size || !confirm(`Xoá ${t.size} phiếu khỏi danh sách web?`)) return;
-      const ids = Array.from(t);
-      hideIdsOnWeb("ot", ids);
-      records = records.filter((r) => !t.has(r.id)); t.forEach((id) => selectedIds.delete(id)); saveRecords(); renderAll();
-      showToast(`Đã xoá ${ids.length} phiếu khỏi danh sách web.`, "info");
+      const targets = getFilteredRecords().filter((r) => selectedIds.has(r.id) && v.has(r.id));
+      if (!targets.length) return;
+      const pendCnt = targets.filter((r) => !r.status || r.status === "pending").length;
+      const askMsg = pendCnt === targets.length
+        ? `Xoá hẳn ${targets.length} phiếu chờ duyệt khỏi web và Google Sheet?`
+        : pendCnt > 0
+          ? `Xoá ${targets.length} phiếu đã chọn? (${pendCnt} phiếu chờ duyệt sẽ bị xoá khỏi Google Sheet; phiếu đã xử lý vẫn lưu lịch sử trên Sheet)`
+          : `Xoá ${targets.length} phiếu khỏi danh sách web? (Lịch sử vẫn giữ trên Google Sheet)`;
+      if (!confirm(askMsg)) return;
+      deleteOtItemsFromWebAndPendingSheet(targets);
     }
     function clearAllData() {
       if (!guardDataWrite() || !isAdmin() || !records.length || !confirm("Dọn toàn bộ danh sách hiển thị trên web?")) return;
@@ -5156,21 +5183,42 @@
       renderAll();
       if (skippedSelf) showToast("Đã bỏ qua đơn nghỉ của bản thân hoặc người có quyền cao hơn!", "warning");
     }
+    function deleteLeavesFromWebAndPendingSheet(items, singleName = "") {
+      const list = Array.isArray(items) ? items.filter(Boolean) : [];
+      if (!list.length) return;
+      const pendingIds = list.filter((x) => !x.status || x.status === "pending").map((x) => x.id);
+      const processedIds = list.filter((x) => x.status && x.status !== "pending").map((x) => x.id);
+      const dropSet = new Set([...pendingIds, ...processedIds]);
+      if (processedIds.length) hideIdsOnWeb("lv", processedIds);
+      if (pendingIds.length) {
+        let hidChanged = false;
+        pendingIds.forEach((pid) => { if (hiddenLvIds.delete(String(pid))) hidChanged = true; });
+        if (hidChanged) syncHiddenIdsToCloud();
+        enqueueSync({ action: "deletePendingLeaves", ids: pendingIds });
+      }
+      dropSet.forEach((id) => {
+        removeLeaveFromAttendance(id, true);
+        selectedLeaveIds.delete(id);
+      });
+      leaveRequests = leaveRequests.filter((x) => !dropSet.has(x.id));
+      saveLeaveRequests();
+      renderAll();
+      if (pendingIds.length && !processedIds.length) {
+        showToast(singleName ? `Đã xoá đơn nghỉ chờ duyệt của ${singleName} khỏi web và Google Sheet.` : `Đã xoá ${pendingIds.length} đơn nghỉ chờ duyệt khỏi web và Google Sheet.`, "info");
+      } else if (!pendingIds.length) {
+        showToast(singleName ? `Đã xoá đơn nghỉ của ${singleName} khỏi hiển thị web (lịch sử vẫn lưu trên Google Sheet).` : `Đã ẩn ${processedIds.length} đơn nghỉ trên web.`, "info");
+      } else {
+        showToast(`Đã xoá hẳn ${pendingIds.length} đơn chờ duyệt khỏi Google Sheet & ẩn ${processedIds.length} đơn đã xử lý trên web.`, "info");
+      }
+    }
     function bulkDeleteLeaves() {
       if (!guardDataWrite() || !canApprove()) return;
       const v = new Set(getFilteredLeaveRequests().filter((x) => canApproveDoc(x) || (isOwnDoc(x) && x.status === "pending")).map((x) => x.id));
-      const t = new Set([...selectedLeaveIds].filter((id) => v.has(id)));
-      if (!t.size) return;
-      if (__leaveDeleteArmId !== "BULK") { __leaveDeleteArmId = "BULK"; showToast(`Bấm "Xoá đã chọn" lần nữa để xoá ${t.size} đơn nghỉ.`, "warning"); return; }
+      const targets = getFilteredLeaveRequests().filter((x) => selectedLeaveIds.has(x.id) && v.has(x.id));
+      if (!targets.length) return;
+      if (__leaveDeleteArmId !== "BULK") { __leaveDeleteArmId = "BULK"; showToast(`Bấm "Xoá đã chọn" lần nữa để xoá ${targets.length} đơn nghỉ.`, "warning"); return; }
       __leaveDeleteArmId = "";
-      const ids = Array.from(t);
-      hideIdsOnWeb("lv", ids);
-      ids.forEach((id) => removeLeaveFromAttendance(id, true));
-      leaveRequests = leaveRequests.filter((x) => !t.has(x.id));
-      t.forEach((id) => selectedLeaveIds.delete(id));
-      saveLeaveRequests();
-      renderAll();
-      showToast(`Đã ẩn ${ids.length} đơn nghỉ trên web.`, "info");
+      deleteLeavesFromWebAndPendingSheet(targets);
     }
     function deleteLeaveRequest(id) {
       if (!guardDataWrite()) return;
@@ -5186,13 +5234,7 @@
         return;
       }
       __leaveDeleteArmId = "";
-      hideIdsOnWeb("lv", [id]);
-      removeLeaveFromAttendance(id, true);
-      leaveRequests = leaveRequests.filter((x) => x.id !== id);
-      selectedLeaveIds.delete(id);
-      saveLeaveRequests();
-      renderAll();
-      showToast(`Đã xoá đơn nghỉ của ${lv.fullName} trên web.`, "info");
+      deleteLeavesFromWebAndPendingSheet([lv], lv.fullName);
     }
     function openLeaveEditModal(id) {
       if (!guardDataWrite()) return;
@@ -6058,6 +6100,18 @@ function doPost(e) {
     if (action === "deleteLeaves" && Array.isArray(body.ids)) {
       return jsonOut_({ ok: true, protected: true, action: action, count: readObjects_(shLv, LEAVE_HEADERS, "leave").length });
     }
+    if (action === "deletePendingLeaves" && Array.isArray(body.ids)) {
+      var dropLvMap = {};
+      body.ids.forEach(function(id) { if (id != null && id !== "") dropLvMap[String(id)] = true; });
+      var lvCurDel = readObjects_(shLv, LEAVE_HEADERS, "leave");
+      var lvNextDel = lvCurDel.filter(function(r) {
+        var st = String(r.status || "pending").toLowerCase();
+        return !(dropLvMap[String(r.id)] && st === "pending");
+      });
+      if (lvNextDel.length !== lvCurDel.length) writeObjects_(shLv, LEAVE_HEADERS, lvNextDel, "leave");
+      markInit_(shCfg);
+      return jsonOut_({ ok: true, action: action, removed: lvCurDel.length - lvNextDel.length, count: lvNextDel.length });
+    }
 
     let current = readObjects_(shRec, REC_HEADERS, "rec");
     if (action === "upsertRecord" && body.record && body.record.id) {
@@ -6070,6 +6124,16 @@ function doPost(e) {
       writeObjects_(shRec, REC_HEADERS, current, "rec"); markInit_(shCfg);
     } else if (action === "deleteRecords" && Array.isArray(body.ids)) {
       return jsonOut_({ ok: true, protected: true, action: action, count: current.length });
+    } else if (action === "deletePendingRecords" && Array.isArray(body.ids)) {
+      var dropRecMap = {};
+      body.ids.forEach(function(id) { if (id != null && id !== "") dropRecMap[String(id)] = true; });
+      var recNextDel = current.filter(function(r) {
+        var st = String(r.status || "pending").toLowerCase();
+        return !(dropRecMap[String(r.id)] && st === "pending");
+      });
+      if (recNextDel.length !== current.length) { current = recNextDel; writeObjects_(shRec, REC_HEADERS, current, "rec"); }
+      markInit_(shCfg);
+      return jsonOut_({ ok: true, action: action, count: current.length });
     } else if (action === "replaceAll" || (!action && Array.isArray(body.records))) {
       const recById = {}; current.forEach(function(r) { recById[String(r.id)] = r; });
       (Array.isArray(body.records) ? body.records : []).forEach(function(r) {
@@ -6419,7 +6483,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
           const idx = out.findIndex((r) => r.id === rec.id);
           if (idx >= 0) out[idx] = { ...rec }; else out.unshift({ ...rec });
         });
-      } else if (op.action === "deleteLeaves" && Array.isArray(op.ids)) {
+      } else if ((op.action === "deleteLeaves" || op.action === "deletePendingLeaves") && Array.isArray(op.ids)) {
         const drop = new Set(op.ids);
         out = out.filter((r) => !drop.has(r.id));
       } else if (op.action === "replaceAll" && Array.isArray(op.leaveRequests)) {
@@ -6474,7 +6538,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
           const idx = out.findIndex((r) => r.id === rec.id);
           if (idx >= 0) out[idx] = { ...rec }; else out.unshift({ ...rec });
         });
-      } else if (op.action === "deleteRecords" && Array.isArray(op.ids)) {
+      } else if ((op.action === "deleteRecords" || op.action === "deletePendingRecords") && Array.isArray(op.ids)) {
         const drop = new Set(op.ids);
         out = out.filter((r) => !drop.has(r.id));
       } else if (op.action === "replaceAll" && Array.isArray(op.records)) {
@@ -6729,7 +6793,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
         const patch = {};
         op.records.forEach((r) => { if (r && r.id) patch[safeFbKey(r.id)] = r; });
         await checkRes(await fetch(`${root}/records.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
-      } else if (op.action === "deleteRecords" && Array.isArray(op.ids)) {
+      } else if ((op.action === "deleteRecords" || op.action === "deletePendingRecords") && Array.isArray(op.ids)) {
         const patch = {};
         op.ids.forEach((id) => { patch[safeFbKey(id)] = null; });
         await checkRes(await fetch(`${root}/records.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
@@ -6753,7 +6817,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
         const patch = {};
         op.leaveList.forEach((r) => { if (r && r.id) patch[safeFbKey(r.id)] = r; });
         await checkRes(await fetch(`${root}/leaveRequests.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
-      } else if (op.action === "deleteLeaves" && Array.isArray(op.ids)) {
+      } else if ((op.action === "deleteLeaves" || op.action === "deletePendingLeaves") && Array.isArray(op.ids)) {
         const patch = {};
         op.ids.forEach((id) => { patch[safeFbKey(id)] = null; });
         await checkRes(await fetch(`${root}/leaveRequests.json`, { method: "PATCH", headers: jHdr, body: JSON.stringify(patch) }));
@@ -7095,7 +7159,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
           if (msg.op.action === "savePrintCfg" && msg.op.printCfg) { applyIncomingPrintCfg(msg.op.printCfg); return; }
           if (msg.op.action === "saveHiddenIds" && msg.op.hiddenIds) { applyIncomingHiddenIds(msg.op.hiddenIds); renderAll(); return; }
           if (msg.op.action === "saveNotifSeen" && msg.op.notifSeen) { applyIncomingNotifSeen(msg.op.notifSeen); return; }
-          if (["upsertLeave", "upsertLeaveMany", "deleteLeaves"].includes(msg.op.action)) {
+          if (["upsertLeave", "upsertLeaveMany", "deleteLeaves", "deletePendingLeaves"].includes(msg.op.action)) {
             const nextLv = applyOpToLeaveList(leaveRequests, msg.op);
             applyIncomingLeaveDiff(nextLv, { allowToast: true });
             return;
