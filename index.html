@@ -1741,7 +1741,7 @@
             <button type="button" class="btn btn-success btn-xs" onclick="bulkSetLeaveStatus('approved')">✓ Phê duyệt hàng loạt</button>
             <button type="button" class="btn btn-danger btn-xs" onclick="openBulkLeaveRejectModal()">✕ Không duyệt</button>
             <button type="button" class="btn btn-outline btn-xs" onclick="bulkSetLeaveStatus('pending')">⏳ Đưa về chờ</button>
-            <button type="button" class="btn btn-soft-red btn-xs" onclick="bulkDeleteLeaves()">🗑 Xoá đã chọn</button>
+            <button type="button" id="btnBulkDeleteLeaves" class="btn btn-soft-red btn-xs" onclick="bulkDeleteLeaves()">🗑 Xoá đã chọn</button>
           </div>
         </div>
         <div class="table-wrap records-scroll-wrap" style="max-height:420px;">
@@ -2379,6 +2379,16 @@
     let webhookUrl = "";
     const __flashedIds = new Set();
     const __recentLocalIds = new Set();
+    const __recentlyDeletedPendingOtIds = new Set();
+    const __recentlyDeletedPendingLvIds = new Set();
+    function markPendingDeleted(targetSet, ids) {
+      (Array.isArray(ids) ? ids : []).forEach((id) => {
+        const k = String(id || "").trim();
+        if (!k) return;
+        targetSet.add(k);
+        setTimeout(() => targetSet.delete(k), 6000);
+      });
+    }
     const __tabId = "TAB_" + Math.random().toString(36).slice(2, 8);
     const __bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("CHAM_TANG_CA_RT_V4") : null;
     let __fbSource = null, __fbTargetUrl = "", __hasInitialCloudPull = false, __lastSheetVersion = "", __lastRtToastAt = 0;
@@ -3417,6 +3427,7 @@
       const dropSet = new Set([...pendingIds, ...processedIds]);
       if (processedIds.length) hideIdsOnWeb("ot", processedIds);
       if (pendingIds.length) {
+        markPendingDeleted(__recentlyDeletedPendingOtIds, pendingIds);
         let hidChanged = false;
         pendingIds.forEach((pid) => { if (hiddenOtIds.delete(String(pid))) hidChanged = true; });
         if (hidChanged) syncHiddenIdsToCloud();
@@ -3459,10 +3470,15 @@
       deleteOtItemsFromWebAndPendingSheet(targets);
     }
     function clearAllData() {
-      if (!guardDataWrite() || !isAdmin() || !records.length || !confirm("Dọn toàn bộ danh sách hiển thị trên web?")) return;
-      hideIdsOnWeb("ot", records.map((r) => r.id));
-      records = []; selectedIds.clear(); saveRecords(); renderAll();
-      showToast("Đã dọn danh sách trên web.", "info");
+      if (!guardDataWrite() || !isAdmin() || !records.length) return;
+      const pendCnt = records.filter((r) => !r.status || r.status === "pending").length;
+      const askMsg = pendCnt === records.length
+        ? `Xoá toàn bộ ${records.length} phiếu chờ duyệt khỏi web và Google Sheet?`
+        : pendCnt > 0
+          ? `Dọn toàn bộ danh sách web? (${pendCnt} phiếu chờ duyệt sẽ bị xoá khỏi Google Sheet; phiếu đã xử lý vẫn giữ lịch sử trên Google Sheet)`
+          : "Dọn toàn bộ danh sách hiển thị trên web? (Lịch sử đã xử lý vẫn giữ trên Google Sheet)";
+      if (!confirm(askMsg)) return;
+      deleteOtItemsFromWebAndPendingSheet([...records], "Đã xoá toàn bộ phiếu chờ duyệt khỏi web và Google Sheet.", "Đã dọn danh sách trên web (lịch sử vẫn lưu trên Google Sheet).");
     }
 
     function openEditModal(id) {
@@ -5191,6 +5207,7 @@
       const dropSet = new Set([...pendingIds, ...processedIds]);
       if (processedIds.length) hideIdsOnWeb("lv", processedIds);
       if (pendingIds.length) {
+        markPendingDeleted(__recentlyDeletedPendingLvIds, pendingIds);
         let hidChanged = false;
         pendingIds.forEach((pid) => { if (hiddenLvIds.delete(String(pid))) hidChanged = true; });
         if (hidChanged) syncHiddenIdsToCloud();
@@ -5211,13 +5228,28 @@
         showToast(`Đã xoá hẳn ${pendingIds.length} đơn chờ duyệt khỏi Google Sheet & ẩn ${processedIds.length} đơn đã xử lý trên web.`, "info");
       }
     }
+    function setBulkLeaveBtnArmed(armed) {
+      const btn = document.getElementById("btnBulkDeleteLeaves");
+      if (!btn) return;
+      btn.classList.toggle("btn-danger", !!armed);
+      btn.classList.toggle("btn-soft-red", !armed);
+      btn.textContent = armed ? "✓ Xác nhận xoá?" : "🗑 Xoá đã chọn";
+    }
     function bulkDeleteLeaves() {
       if (!guardDataWrite() || !canApprove()) return;
       const v = new Set(getFilteredLeaveRequests().filter((x) => canApproveDoc(x) || (isOwnDoc(x) && x.status === "pending")).map((x) => x.id));
       const targets = getFilteredLeaveRequests().filter((x) => selectedLeaveIds.has(x.id) && v.has(x.id));
       if (!targets.length) return;
-      if (__leaveDeleteArmId !== "BULK") { __leaveDeleteArmId = "BULK"; showToast(`Bấm "Xoá đã chọn" lần nữa để xoá ${targets.length} đơn nghỉ.`, "warning"); return; }
+      if (__leaveDeleteArmId !== "BULK") {
+        __leaveDeleteArmId = "BULK";
+        setBulkLeaveBtnArmed(true);
+        const pendCnt = targets.filter((x) => !x.status || x.status === "pending").length;
+        showToast(pendCnt ? `Bấm "✓ Xác nhận xoá?" lần nữa để xoá ${targets.length} đơn nghỉ (${pendCnt} đơn chờ duyệt sẽ xoá khỏi Google Sheet).` : `Bấm "✓ Xác nhận xoá?" lần nữa để ẩn ${targets.length} đơn nghỉ trên web.`, "warning");
+        setTimeout(() => { if (__leaveDeleteArmId === "BULK") { __leaveDeleteArmId = ""; setBulkLeaveBtnArmed(false); } }, 4500);
+        return;
+      }
       __leaveDeleteArmId = "";
+      setBulkLeaveBtnArmed(false);
       deleteLeavesFromWebAndPendingSheet(targets);
     }
     function deleteLeaveRequest(id) {
@@ -5229,8 +5261,10 @@
       }
       if (__leaveDeleteArmId !== id) {
         __leaveDeleteArmId = id;
-        showToast(`Bấm 🗑 lần nữa để xoá đơn nghỉ của ${lv.fullName}.`, "warning");
-        setTimeout(() => { if (__leaveDeleteArmId === id) __leaveDeleteArmId = ""; }, 3500);
+        renderLeaveRequestsTable();
+        const isPending = !lv.status || lv.status === "pending";
+        showToast(isPending ? `Bấm '✓ Xoá?' lần nữa để xoá đơn chờ duyệt của ${lv.fullName} khỏi web và Google Sheet.` : `Bấm '✓ Xoá?' lần nữa để ẩn đơn của ${lv.fullName} trên web.`, "warning");
+        setTimeout(() => { if (__leaveDeleteArmId === id) { __leaveDeleteArmId = ""; renderLeaveRequestsTable(); } }, 4500);
         return;
       }
       __leaveDeleteArmId = "";
@@ -5335,8 +5369,9 @@
               ? `<select class="approval-select st-${escapeHtml(lv.status || "pending")}" onchange="onLeaveApprovalSelectChange('${escapeHtml(lv.id)}', this.value)"><option value="pending" ${lv.status === "pending" ? "selected" : ""}>⏳ Đang chờ</option><option value="approved" ${lv.status === "approved" ? "selected" : ""}>✓ Phê duyệt</option><option value="rejected" ${lv.status === "rejected" ? "selected" : ""}>✕ Không duyệt</option></select>${lv.approver ? `<span class="meta-sub">${escapeHtml(lv.approver)}</span>` : ""}${lv.approvalNote ? `<span class="meta-sub" style="color:${lv.status === "rejected" ? "var(--rejected)" : "var(--text-muted)"}; font-style:italic;">"${escapeHtml(lv.approvalNote)}"</span>` : ""}`
               : `<span class="status-badge status-${escapeHtml(lv.status || "pending")}">${lv.status === "approved" ? "✓ Phê duyệt" : lv.status === "rejected" ? "✕ Không duyệt" : "⏳ Đang chờ"}</span>${lockMsg ? `<span class="meta-sub" style="color:var(--pending);">${lockMsg}</span>` : ""}${lv.approver ? `<span class="meta-sub">${escapeHtml(lv.approver)}</span>` : ""}${lv.approvalNote ? `<span class="meta-sub" style="color:${lv.status === "rejected" ? "var(--rejected)" : "var(--text-muted)"}; font-style:italic;">"${escapeHtml(lv.approvalNote)}"</span>` : ""}`;
             const isOwnPending = currentUser && lv.fullName === currentUser.fullName && lv.status === "pending";
+            const armed = __leaveDeleteArmId === lv.id;
             const actCell = (!isSysAdmin() && (canDecide || isOwnPending))
-              ? `<div class="actions-wrap"><button type="button" class="btn btn-outline btn-xs" onclick="openLeaveEditModal('${escapeHtml(lv.id)}')" title="Sửa đơn">Sửa</button><button type="button" class="btn btn-soft-red btn-xs" onclick="deleteLeaveRequest('${escapeHtml(lv.id)}')" title="Xoá đơn">🗑</button></div>`
+              ? `<div class="actions-wrap"><button type="button" class="btn btn-outline btn-xs" onclick="openLeaveEditModal('${escapeHtml(lv.id)}')" title="Sửa đơn">Sửa</button><button type="button" class="btn ${armed ? "btn-danger" : "btn-soft-red"} btn-xs" onclick="deleteLeaveRequest('${escapeHtml(lv.id)}')" title="Xoá đơn">${armed ? "✓ Xoá?" : "🗑"}</button></div>`
               : `<span style="font-size:11.5px; color:var(--text-muted);">🔒 Khoá</span>`;
             return `<tr data-leave-id="${escapeHtml(lv.id)}" class="${__flashedIds.has(lv.id) ? "ot-row-flash" : ""}">
               ${auth ? `<td class="text-center"><input type="checkbox" ${canDecide ? "" : "disabled"} title="${canDecide ? "" : "Không thể duyệt đơn của bản thân hoặc người có quyền cao hơn"}" ${canDecide && selectedLeaveIds.has(lv.id) ? "checked" : ""} onchange="toggleLeaveRowSelect('${escapeHtml(lv.id)}', this.checked)" /></td>` : ""}
@@ -6101,12 +6136,10 @@ function doPost(e) {
       return jsonOut_({ ok: true, protected: true, action: action, count: readObjects_(shLv, LEAVE_HEADERS, "leave").length });
     }
     if (action === "deletePendingLeaves" && Array.isArray(body.ids)) {
-      var dropLvMap = {};
-      body.ids.forEach(function(id) { if (id != null && id !== "") dropLvMap[String(id)] = true; });
+      var dropLvMap = buildIdMap_(body.ids);
       var lvCurDel = readObjects_(shLv, LEAVE_HEADERS, "leave");
       var lvNextDel = lvCurDel.filter(function(r) {
-        var st = String(r.status || "pending").toLowerCase();
-        return !(dropLvMap[String(r.id)] && st === "pending");
+        return !(dropLvMap[String(r.id || "").trim()] && isPendingStatus_(r.status));
       });
       if (lvNextDel.length !== lvCurDel.length) writeObjects_(shLv, LEAVE_HEADERS, lvNextDel, "leave");
       markInit_(shCfg);
@@ -6125,15 +6158,14 @@ function doPost(e) {
     } else if (action === "deleteRecords" && Array.isArray(body.ids)) {
       return jsonOut_({ ok: true, protected: true, action: action, count: current.length });
     } else if (action === "deletePendingRecords" && Array.isArray(body.ids)) {
-      var dropRecMap = {};
-      body.ids.forEach(function(id) { if (id != null && id !== "") dropRecMap[String(id)] = true; });
+      var dropRecMap = buildIdMap_(body.ids);
       var recNextDel = current.filter(function(r) {
-        var st = String(r.status || "pending").toLowerCase();
-        return !(dropRecMap[String(r.id)] && st === "pending");
+        return !(dropRecMap[String(r.id || "").trim()] && isPendingStatus_(r.status));
       });
+      var removedRec = current.length - recNextDel.length;
       if (recNextDel.length !== current.length) { current = recNextDel; writeObjects_(shRec, REC_HEADERS, current, "rec"); }
       markInit_(shCfg);
-      return jsonOut_({ ok: true, action: action, count: current.length });
+      return jsonOut_({ ok: true, action: action, removed: removedRec, count: current.length });
     } else if (action === "replaceAll" || (!action && Array.isArray(body.records))) {
       const recById = {}; current.forEach(function(r) { recById[String(r.id)] = r; });
       (Array.isArray(body.records) ? body.records : []).forEach(function(r) {
@@ -6360,6 +6392,8 @@ function writeObjects_(sh, headers, list, kind) {
   else { sh.getRange(2, 1, rows.length, 6).setNumberFormat("@"); }
   sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
 }
+function isPendingStatus_(v) { var st = String(v == null ? "pending" : v).trim().toLowerCase(); return !st || st === "pending" || st === "đang chờ" || st === "chờ duyệt" || st === "⏳ đang chờ"; }
+function buildIdMap_(ids) { var m = {}; (Array.isArray(ids) ? ids : []).forEach(function(id) { var k = String(id == null ? "" : id).trim(); if (k) m[k] = true; }); return m; }
 function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }`;
 
     let __syncBusy = false, __pullBusy = false, __syncTimer = null, __syncListenersBound = false, __syncState = "local", __lastSyncAt = "", __syncFailCount = 0, __pollCtrl = null, __resumeTimer = null, __fbErrTimer = null;
@@ -6501,7 +6535,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
     }
     function applyIncomingLeaveDiff(rawList, opts = {}) {
       const oldMap = new Map(leaveRequests.map((l) => [l.id, leaveKeyStr(l)]));
-      const nextBase = [...(Array.isArray(rawList) ? rawList : []).filter((l) => l && !hiddenLvIds.has(String(l.id || "")))].sort((a, b) => String(b.fromDate || "").localeCompare(String(a.fromDate || "")));
+      const nextBase = [...(Array.isArray(rawList) ? rawList : []).filter((l) => l && !hiddenLvIds.has(String(l.id || "")) && !__recentlyDeletedPendingLvIds.has(String(l.id || "").trim()))].sort((a, b) => String(b.fromDate || "").localeCompare(String(a.fromDate || "")));
       const merged = applyLocalQueueToLeaves(nextBase);
       const nextIds = new Set(merged.map((l) => l.id));
       const changedIds = [];
@@ -6564,7 +6598,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
     }
     function applyIncomingRecordsDiff(rawList, opts = {}) {
       const oldMap = new Map(records.map((r) => [r.id, recordKeyStr(r)]));
-      const visibleIncoming = (Array.isArray(rawList) ? rawList : []).filter((r) => r && !hiddenOtIds.has(String(r.id || "")));
+      const visibleIncoming = (Array.isArray(rawList) ? rawList : []).filter((r) => r && !hiddenOtIds.has(String(r.id || "")) && !__recentlyDeletedPendingOtIds.has(String(r.id || "").trim()));
       mergeProjectsFromIncomingRecords(visibleIncoming);
       const nextBase = opts.sort ? sortCloudRecords(visibleIncoming) : visibleIncoming;
       const merged = applyLocalQueueToRecords(nextBase);
@@ -6871,8 +6905,7 @@ function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(o
           if (mode === "firebase") {
             await sendFirebaseOp(head);
           } else {
-            const bodyStr = JSON.stringify(head);
-            await fetch(webhookUrl, { method: "POST", mode: "no-cors", keepalive: bodyStr.length < 60000, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: bodyStr });
+            await fetch(webhookUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(head) });
             __lastSheetVersion = "";
           }
           const next = getSyncQueue();
